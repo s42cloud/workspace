@@ -1,0 +1,9 @@
+.git
+.gitignore
+.dockerignore
+node_modules
+test
+data
+frontend/dist
+frontend/node_modules
+.env.sh

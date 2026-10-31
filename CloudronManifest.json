@@ -1,0 +1,30 @@
+{
+  "id": "io.cloudron.hub",
+  "title": "Hub",
+  "description": "file://DESCRIPTION.md",
+  "tagline": "Your Cloudron dashboard",
+  "website": "https://git.cloudron.io/s42/hub",
+  "contactEmail": "support@cloudron.io",
+  "author": "Cloudron developers",
+  "tags": [
+    "dashboard",
+    "portal",
+    "launcher"
+  ],
+  "changelog": "file://CHANGELOG.md",
+  "version": "0.1.0",
+  "upstreamVersion": "0.1.0",
+  "healthCheckPath": "/api/healthcheck",
+  "httpPort": 3000,
+  "addons": {
+    "localstorage": {},
+    "oidc": {
+      "loginRedirectUri": "/auth/callback"
+    }
+  },
+  "icon": "file://logo.png",
+  "memoryLimit": 536870912,
+  "minBoxVersion": "10.1.1",
+  "documentationUrl": "https://docs.cloudron.io/packages/hub",
+  "manifestVersion": 2
+}

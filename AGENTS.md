@@ -1,0 +1,55 @@
+# hub
+
+User dashboard for Cloudron: Node backend (`src/`) and Vue 3 UI (`frontend/`). It lists the apps and external links the signed-in user can open, and it shows their profile.
+
+Sibling s42 apps live in `../`. Shared Vue UI is `@cloudron/pankow` (source: `../../utils/pankow`). Shared Node helpers (Express app, OIDC, sessions) are `@cloudron/tegel` (source: `../../utils/tegel`). Platform code is `../../platform`. The profile and app-list API live in `../../platform/box`.
+
+Reuse patterns from sibling s42 apps instead of inventing new ones. Prefer pankow components and tegel APIs whenever they exist.
+
+## Architecture
+
+Hub is an installed `io.cloudron.*` app. The browser holds only the hub session cookie. The server exchanges the user's access token for a dashboard JWT with scope `profile apps` (`tegel.tokenForUser(user, 'dashboard', { scope: 'profile apps' })`) and calls `CLOUDRON_API_ORIGIN`:
+
+- `GET /api/v1/profile` and the profile updates
+- `GET /api/v1/apps` and `GET /api/v1/applinks`
+
+That token cannot install or configure apps. A link to the Cloudron dashboard (`dashboardUrl`) is ordinary navigation and starts a separate dashboard login.
+
+## Develop
+
+Create an OpenID client on a Cloudron. Redirect URI is `http://localhost:3000/auth/callback`. The client needs a secret, because token exchange rejects public clients. `./develop.sh` writes a `.env.sh` template if missing. Fill it in, then:
+
+```bash
+./develop.sh
+```
+
+Frontend hot reload in a second terminal:
+
+```bash
+cd frontend/
+npm run dev
+```
+
+## Test
+
+```bash
+npm test
+```
+
+Tests live in `test/api-test.js`.
+
+## Shared libraries
+
+- **Pankow** — Vue 3 components (`LoginView`, `Button`, `TextInput`, `ImagePicker`, `Menu`, …). Import from `@cloudron/pankow`. Do not add a parallel UI kit.
+- **Tegel** — `createExpressApp()`, `oidcRedirectToLoginProvider`, `oidcCallback`, `logout`, `requireAuth`, `tokenForUser`, `HttpError`.
+
+## Code style
+
+- Javascript ESM
+- Single quotes, semicolons
+- Function declarations, not function expressions
+- Functional patterns where possible
+- Remove trailing whitespace
+- Vue 3 `<script setup>`; use `@cloudron/pankow` as much as possible
+- Backend: tegel for the Express app, OIDC, and sessions
+- 4-space indent in `src/`; 2-space indent in `frontend/`
