@@ -10,18 +10,26 @@ const profileMenuRef = ref(null);
 const avatarButton = ref(null);
 const user = ref(null);
 const apps = ref([]);
-const backgroundImage = ref('');
+const appsError = ref('');
 const loginProviderName = ref('OpenID');
 const dashboardUrl = ref('');
 const loginLabel = computed(() => `Log in with ${loginProviderName.value || 'OpenID'}`);
-const backgroundStyle = computed(() => backgroundImage.value ? { backgroundImage: `url("${backgroundImage.value}")` } : null);
+let refreshingApps = false;
 
 fetcher.globalOptions.errorHook = (error) => {
   if (error instanceof TypeError) return console.error('Backend cannot be reached');
 
   if (error.status === 401) {
-    user.value = null;
-    apps.value = [];
+    // Only a failed session check means the user is logged out. Other 401s
+    // (for example app passwords on a platform that only exposes them to
+    // dashboard login tokens) must not clear the session.
+    let path = '';
+    try { path = new URL(error.url, window.location.origin).pathname; } catch (e) { /* ignore */ }
+
+    if (path === '/api/me' || path === '/api/apps') {
+      user.value = null;
+      apps.value = [];
+    }
     return;
   }
 
@@ -35,8 +43,10 @@ fetcher.globalOptions.errorHook = (error) => {
 
 provide('user', user);
 provide('apps', apps);
-provide('backgroundImage', backgroundImage);
+provide('appsError', appsError);
+provide('refreshApps', fetchApps);
 provide('refreshUser', fetchUser);
+provide('dashboardUrl', dashboardUrl);
 
 async function fetchConfig() {
   try {
@@ -52,21 +62,30 @@ async function fetchConfig() {
 async function fetchUser() {
   try {
     const result = await fetcher.get('/api/me');
-    if (result.status === 200) {
-      user.value = result.body.user;
-      backgroundImage.value = user.value.hasBackgroundImage ? `/api/me/backgroundImage?ts=${Date.now()}` : '';
-    }
+    if (result.status === 200) user.value = result.body.user;
   } catch (error) {
     console.error('Failed to fetch user:', error);
   }
 }
 
 async function fetchApps() {
+  if (refreshingApps) return;
+  refreshingApps = true;
+
   try {
     const result = await fetcher.get('/api/apps');
-    if (result.status === 200) apps.value = result.body.apps;
+    if (result.status !== 200) {
+      if (apps.value.length === 0) appsError.value = 'Could not load apps';
+      return;
+    }
+
+    apps.value = result.body.apps;
+    appsError.value = '';
   } catch (error) {
     console.error('Failed to fetch apps:', error);
+    if (apps.value.length === 0) appsError.value = 'Could not load apps';
+  } finally {
+    refreshingApps = false;
   }
 }
 
@@ -122,7 +141,7 @@ onMounted(async () => {
     />
   </div>
 
-  <div v-else-if="ready" class="app-shell" :class="{ 'has-background': backgroundImage }" :style="backgroundStyle">
+  <div v-else-if="ready" class="app-shell">
     <div class="floating-profile">
       <button ref="avatarButton" class="avatar-button" type="button" aria-label="Profile menu" @click="openProfileMenu">
         <img v-if="user.picture" class="avatar-image" :src="user.picture" alt="" />
@@ -164,21 +183,6 @@ body {
   position: relative;
   height: 100%;
   width: 100%;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-}
-
-.app-shell.has-background .app-tile {
-  background: color-mix(in srgb, var(--pankow-color-background-hover) 50%, transparent);
-  backdrop-filter: blur(12px) saturate(150%);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
-}
-
-.app-shell.has-background .avatar-button {
-  background: color-mix(in srgb, var(--pankow-body-background-color) 60%, transparent);
-  backdrop-filter: blur(12px) saturate(150%);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
 }
 
 .floating-profile {

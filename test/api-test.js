@@ -42,10 +42,46 @@ describe('Profile', function () {
         assert.equal(res.status, 200);
         assert.equal(res.body.user.username, 'testuser@test.com');
         assert.equal(res.body.user.email, 'testuser@test.com');
+        assert.equal(res.body.user.displayName, 'Test User');
+        assert.equal(res.body.user.fallbackEmail, '');
+        assert.equal(res.body.user.totpEnabled, false);
+        assert.equal(res.body.user.hasPasskey, false);
+        assert.equal(res.body.user.isLdapUser, false);
     });
 
     it('POST /api/me/displayName fails when the Cloudron API is not configured', async function () {
         const res = await superagent.post(`${BASE}/api/me/displayName`).send({ displayName: 'Ada' }).ok(() => true);
+        assert.equal(res.status, 400);
+    });
+
+    it('POST /api/me/password requires both passwords', async function () {
+        let res = await superagent.post(`${BASE}/api/me/password`).send({}).ok(() => true);
+        assert.equal(res.status, 400);
+
+        res = await superagent.post(`${BASE}/api/me/password`).send({ password: 'secret' }).ok(() => true);
+        assert.equal(res.status, 400);
+    });
+
+    it('POST /api/me/fallbackEmail requires the password', async function () {
+        const res = await superagent.post(`${BASE}/api/me/fallbackEmail`).send({ fallbackEmail: 'recovery@test.com' }).ok(() => true);
+        assert.equal(res.status, 400);
+    });
+
+    it('POST /api/me/totp/enable requires a token', async function () {
+        const res = await superagent.post(`${BASE}/api/me/totp/enable`).send({}).ok(() => true);
+        assert.equal(res.status, 400);
+    });
+
+    it('POST /api/me/appPasswords validates the request', async function () {
+        let res = await superagent.post(`${BASE}/api/me/appPasswords`).send({ identifiers: [ 'webadmin' ] }).ok(() => true);
+        assert.equal(res.status, 400);
+
+        res = await superagent.post(`${BASE}/api/me/appPasswords`).send({ name: 'Test', identifiers: 'webadmin' }).ok(() => true);
+        assert.equal(res.status, 400);
+    });
+
+    it('GET /api/me/sessions fails when the Cloudron API is not configured', async function () {
+        const res = await superagent.get(`${BASE}/api/me/sessions`).ok(() => true);
         assert.equal(res.status, 400);
     });
 });
