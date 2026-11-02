@@ -32,7 +32,8 @@ async function readError(res) {
 
 function domainFromAdminFqdn(fqdn) {
     if (typeof fqdn !== 'string' || !fqdn) return '';
-    return fqdn.startsWith('my.') ? fqdn.slice(3) : fqdn;
+    const dot = fqdn.indexOf('.');
+    return dot === -1 ? fqdn : fqdn.slice(dot + 1);
 }
 
 export function isConfigured() {
