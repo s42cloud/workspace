@@ -26,5 +26,8 @@
   "memoryLimit": 536870912,
   "minBoxVersion": "10.1.1",
   "documentationUrl": "https://docs.cloudron.io/packages/hub",
+  "mediaLinks": [
+    "https://screenshots.cloudron.io/io.cloudron.hub/s42.png"
+  ],
   "manifestVersion": 2
 }
