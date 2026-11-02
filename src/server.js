@@ -7,6 +7,7 @@ import { HttpError } from '@cloudron/tegel';
 import { listApps, getAppIcon, getApplinkIcon } from './apps.js';
 import * as cloudron from './cloudron.js';
 import * as profile from './profile.js';
+import * as setup from './setup.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isTestMode = process.env.NODE_ENV === 'test';
@@ -40,6 +41,31 @@ function dataUrl(image) {
 function nonEmptyString(value) {
     return typeof value === 'string' && !!value.trim();
 }
+
+router.get('/api/setup', async (_req, res, next) => {
+    try {
+        res.json(await setup.getStatus());
+    } catch (error) {
+        sendApiError(error, next, 'Failed to read setup status');
+    }
+});
+
+router.post('/api/setup', async (req, res, next) => {
+    const { username, password, email, displayName, apps } = req.body || {};
+
+    if (typeof username !== 'string' || typeof password !== 'string' || typeof email !== 'string') {
+        return next(new HttpError(400, 'username, password and email are required'));
+    }
+    if (displayName !== undefined && typeof displayName !== 'string') return next(new HttpError(400, 'displayName must be a string'));
+    if (!Array.isArray(apps)) return next(new HttpError(400, 'apps must be an array'));
+
+    try {
+        await setup.submit({ username, password, email, displayName: displayName || '', apps });
+        res.status(201).json({});
+    } catch (error) {
+        sendApiError(error, next, 'Failed to set up the workspace');
+    }
+});
 
 router.get('/api/config', (_req, res) => {
     res.json({

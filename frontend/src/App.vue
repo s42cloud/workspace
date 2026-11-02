@@ -2,6 +2,7 @@
 import { ref, onMounted, computed, provide } from 'vue';
 import { useRouter } from 'vue-router';
 import { Menu, LoginView, Icon, fetcher } from '@cloudron/pankow';
+import SetupView from './views/SetupView.vue';
 
 const router = useRouter();
 
@@ -9,11 +10,11 @@ const ready = ref(false);
 const profileMenuRef = ref(null);
 const avatarButton = ref(null);
 const user = ref(null);
+const setupStatus = ref(null);
 const apps = ref([]);
 const appsError = ref('');
 const loginProviderName = ref('OpenID');
 const dashboardUrl = ref('');
-const isAdmin = computed(() => user.value?.role === 'admin' || user.value?.role === 'owner');
 const displayName = computed(() => user.value?.displayName || user.value?.username || '');
 const loginLabel = computed(() => `Log in with ${loginProviderName.value || 'OpenID'}`);
 let refreshingApps = false;
@@ -91,6 +92,19 @@ async function fetchApps() {
   }
 }
 
+function onSetupDone() {
+  setupStatus.value = null;
+}
+
+async function fetchSetup() {
+  try {
+    const result = await fetcher.get('/api/setup');
+    if (result.status === 200 && result.body?.configured && !result.body.activated) setupStatus.value = result.body;
+  } catch (error) {
+    console.error('Failed to fetch setup status:', error);
+  }
+}
+
 function login() {
   window.location.href = '/auth/login';
 }
@@ -118,14 +132,21 @@ const profileMenu = [{
 
 onMounted(async () => {
   await fetchConfig();
-  await fetchUser();
-  if (user.value) await fetchApps();
+  await fetchSetup();
+  if (!setupStatus.value) {
+    await fetchUser();
+    if (user.value) await fetchApps();
+  }
   ready.value = true;
 });
 </script>
 
 <template>
-  <div v-if="ready && !user" class="login-wrapper">
+  <div v-if="ready && setupStatus" class="login-wrapper">
+    <SetupView :status="setupStatus" @done="onSetupDone" />
+  </div>
+
+  <div v-else-if="ready && !user" class="login-wrapper">
     <LoginView
       icon-url="/icon.svg"
       title="Hub"
@@ -139,9 +160,6 @@ onMounted(async () => {
   <div v-else-if="ready" class="app-shell">
     <div class="floating-profile">
       <span v-if="displayName" class="profile-name">{{ displayName }}</span>
-      <a v-if="isAdmin && dashboardUrl" class="dashboard-button" :href="dashboardUrl" aria-label="Cloudron dashboard" title="Cloudron dashboard">
-        <Icon icon="fa-solid fa-gear" />
-      </a>
       <button ref="avatarButton" class="avatar-button" type="button" aria-label="Profile menu" @click="openProfileMenu">
         <img v-if="user.picture" class="avatar-image" :src="user.picture" alt="" />
         <Icon v-else icon="fa-solid fa-circle-user" class="avatar-fallback" />
@@ -194,8 +212,7 @@ body {
   gap: 8px;
 }
 
-.avatar-button,
-.dashboard-button {
+.avatar-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -209,16 +226,8 @@ body {
   overflow: hidden;
 }
 
-.avatar-button:hover,
-.dashboard-button:hover {
+.avatar-button:hover {
   background: var(--pankow-color-background-hover);
-}
-
-.dashboard-button {
-  border: none;
-  color: var(--pankow-color-text-secondary);
-  font-size: 18px;
-  text-decoration: none;
 }
 
 .profile-name {

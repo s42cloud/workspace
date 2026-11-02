@@ -27,6 +27,29 @@ describe('Healthcheck', function () {
     });
 });
 
+describe('Setup', function () {
+    it('GET /api/setup is not configured without a Cloudron API', async function () {
+        const res = await superagent.get(`${BASE}/api/setup`);
+        assert.equal(res.status, 200);
+        assert.equal(res.body.configured, false);
+    });
+
+    it('POST /api/setup requires the admin fields', async function () {
+        const res = await superagent.post(`${BASE}/api/setup`).send({}).ok(() => true);
+        assert.equal(res.status, 400);
+    });
+
+    it('POST /api/setup fails when the Cloudron API is not configured', async function () {
+        const res = await superagent.post(`${BASE}/api/setup`).send({
+            username: 'admin',
+            password: 'secret123',
+            email: 'admin@example.com',
+            apps: []
+        }).ok(() => true);
+        assert.equal(res.status, 400);
+    });
+});
+
 describe('Config', function () {
     it('GET /api/config returns the login provider', async function () {
         const res = await superagent.get(`${BASE}/api/config`);

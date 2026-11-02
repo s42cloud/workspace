@@ -8,13 +8,15 @@ Reuse patterns from sibling s42 apps instead of inventing new ones. Prefer panko
 
 ## Architecture
 
-Hub is an installed `io.cloudron.*` app. The browser holds only the hub session cookie. The server exchanges the user's access token for a dashboard JWT with scope `profile apps admin` (`tegel.tokenForUser(user, 'dashboard', { scope: 'profile apps admin' })`) and calls `CLOUDRON_API_ORIGIN`:
+Hub is an installed `io.cloudron.*` app. On a workspace that is not activated yet, the first page is the setup form. `GET /api/setup` and `POST /api/setup` are unauthenticated and call `GET /api/v1/provision/status` and `POST /api/v1/provision/workspace`. The form collects the admin account and the apps to install. When that finishes, the page shows the normal login.
+
+After login, the browser holds only the hub session cookie. The server exchanges the user's access token for a dashboard JWT with scope `profile apps admin` (`tegel.tokenForUser(user, 'dashboard', { scope: 'profile apps admin' })`) and calls `CLOUDRON_API_ORIGIN`:
 
 - `GET /api/v1/profile` and the profile updates
 - `GET /api/v1/apps` and `GET /api/v1/applinks`
 - admin routes, when the signed-in user is an admin
 
-The box drops `admin` unless the caller is this app and the user is an admin. The app list stays the normal-user field set. A link to the Cloudron dashboard (`dashboardUrl`) is ordinary navigation and starts a separate dashboard login.
+The box drops `admin` unless the caller is this app and the user is an admin. The app list stays the normal-user field set. Profile actions that the exchanged token cannot perform open the Cloudron dashboard (`dashboardUrl`).
 
 ## Develop
 
