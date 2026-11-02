@@ -12,8 +12,8 @@
     "launcher"
   ],
   "changelog": "file://CHANGELOG.md",
-  "version": "0.1.0",
-  "upstreamVersion": "c957395",
+  "version": "0.2.0",
+  "upstreamVersion": "0.2.0",
   "healthCheckPath": "/api/healthcheck",
   "httpPort": 3000,
   "addons": {
