@@ -5,7 +5,7 @@ WORKDIR /app/code
 
 # HUB_COMMIT is a reference for renovate when building from main. The pipeline always builds from the branch it is run on
 # renovate: datasource=git-refs packageName=https://git.cloudron.io/s42/hub branch=main
-ARG HUB_COMMIT=c405738278882c23acfd95a049442104fa73edc4
+ARG HUB_COMMIT=c9573951360dfa1827e3c4c4ee220e385276b3e5
 
 COPY . /app/code/
 
