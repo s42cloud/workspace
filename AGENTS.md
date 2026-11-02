@@ -35,11 +35,7 @@ npm run dev
 
 ## Test
 
-```bash
-npm test
-```
-
-Tests live in `test/api-test.js`.
+Charlie lifecycle tests live in `test/test.js`. CI runs `charlie run test.js` from `test/`. There is no `npm test` script.
 
 ## Shared libraries
 
