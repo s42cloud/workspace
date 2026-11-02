@@ -2,7 +2,7 @@ import * as tegel from '@cloudron/tegel';
 
 const API_ORIGIN = process.env.CLOUDRON_API_ORIGIN || '';
 const FETCH_TIMEOUT_MS = 30_000;
-const DASHBOARD_SCOPE = 'profile apps';
+const DASHBOARD_SCOPE = 'profile apps admin';
 
 export function isConfigured() {
     return !!API_ORIGIN;

@@ -56,9 +56,9 @@ async function refresh() {
 
   const result = await get('/api/me/appPasswords');
   if (!result.ok) {
-    // App passwords are only exposed to dashboard login tokens. Installed apps
-    // get a token-exchange token with the 'profile apps' scope, so fall back to
-    // a link to the Cloudron dashboard instead of showing a 401.
+    // App passwords are only exposed to dashboard login tokens. The hub token is
+    // an exchanged JWT, so fall back to a link to the Cloudron dashboard instead
+    // of showing a 401.
     if (result.status === 401) {
       unavailable.value = true;
       return;
