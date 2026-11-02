@@ -3,6 +3,10 @@ FROM cloudron/node-base:24-20261021@sha256:7435d8aca138ce01cfca4cd7ec05683223b8f
 RUN mkdir -p /app/code
 WORKDIR /app/code
 
+# HUB_COMMIT is a reference for renovate when building from main. The pipeline always builds from the branch it is run on
+# renovate: datasource=git-refs packageName=https://git.cloudron.io/s42/hub branch=main
+ARG HUB_COMMIT=65a46d9c94c2fec43bee8f534bae6bbb4423907c
+
 COPY . /app/code/
 
 WORKDIR /app/code/frontend
