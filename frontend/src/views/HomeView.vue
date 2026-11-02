@@ -35,8 +35,6 @@ const filteredApps = computed(() => {
   });
 });
 
-const welcomeName = computed(() => user.value?.displayName || user.value?.username || '');
-
 function placementKey() {
   const userId = user.value?.id || 'default';
   return `${PLACEMENT_KEY}:${userId}`;
@@ -174,11 +172,6 @@ onUnmounted(function () {
 
 <template>
   <div class="home">
-    <div class="welcome">
-      <h1 class="welcome-title">Welcome {{ welcomeName }}</h1>
-      <p class="welcome-subtext">Let's jump right in</p>
-    </div>
-
     <div class="search-wrap">
       <SearchBar v-show="!editMode" ref="searchBar" v-model="search" placeholder="Search apps" @keydown="onSearchKeydown" />
     </div>
@@ -235,13 +228,6 @@ onUnmounted(function () {
   box-sizing: border-box;
 }
 
-.welcome {
-  width: 100%;
-  max-width: 848px; /* matches the app grid width (6 columns) */
-  margin: 0 auto 28px;
-  flex-shrink: 0;
-}
-
 .search-wrap {
   display: flex;
   justify-content: center;
@@ -249,18 +235,6 @@ onUnmounted(function () {
   min-height: 52px;
   margin-bottom: 28px;
   flex-shrink: 0;
-}
-
-.welcome-title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: var(--pankow-font-weight-bold);
-}
-
-.welcome-subtext {
-  margin: 6px 0 0;
-  font-size: 14px;
-  color: var(--pankow-color-text-secondary);
 }
 
 .done-button {
@@ -381,11 +355,6 @@ onUnmounted(function () {
 @media (max-width: 895px) {
   .home {
     padding: 72px 16px 24px;
-  }
-
-  .welcome {
-    padding: 0 8px;
-    margin-bottom: 20px;
   }
 
   .search-wrap {

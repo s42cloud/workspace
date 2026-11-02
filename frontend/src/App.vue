@@ -13,6 +13,8 @@ const apps = ref([]);
 const appsError = ref('');
 const loginProviderName = ref('OpenID');
 const dashboardUrl = ref('');
+const isAdmin = computed(() => user.value?.role === 'admin' || user.value?.role === 'owner');
+const displayName = computed(() => user.value?.displayName || user.value?.username || '');
 const loginLabel = computed(() => `Log in with ${loginProviderName.value || 'OpenID'}`);
 let refreshingApps = false;
 
@@ -108,13 +110,6 @@ const profileMenu = [{
   label: 'Profile',
   action: () => router.push('/profile')
 }, {
-  separator: true,
-  visible: () => !!dashboardUrl.value
-}, {
-  label: 'Open Cloudron dashboard',
-  visible: () => !!dashboardUrl.value,
-  action: () => { window.location.href = dashboardUrl.value; }
-}, {
   separator: true
 }, {
   label: 'Log out',
@@ -143,6 +138,10 @@ onMounted(async () => {
 
   <div v-else-if="ready" class="app-shell">
     <div class="floating-profile">
+      <span v-if="displayName" class="profile-name">{{ displayName }}</span>
+      <a v-if="isAdmin && dashboardUrl" class="dashboard-button" :href="dashboardUrl" aria-label="Cloudron dashboard" title="Cloudron dashboard">
+        <Icon icon="fa-solid fa-gear" />
+      </a>
       <button ref="avatarButton" class="avatar-button" type="button" aria-label="Profile menu" @click="openProfileMenu">
         <img v-if="user.picture" class="avatar-image" :src="user.picture" alt="" />
         <Icon v-else icon="fa-solid fa-circle-user" class="avatar-fallback" />
@@ -190,9 +189,13 @@ body {
   top: 16px;
   right: 16px;
   z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.avatar-button {
+.avatar-button,
+.dashboard-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -206,8 +209,25 @@ body {
   overflow: hidden;
 }
 
-.avatar-button:hover {
+.avatar-button:hover,
+.dashboard-button:hover {
   background: var(--pankow-color-background-hover);
+}
+
+.dashboard-button {
+  border: none;
+  color: var(--pankow-color-text-secondary);
+  font-size: 18px;
+  text-decoration: none;
+}
+
+.profile-name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: var(--pankow-font-weight-bold);
 }
 
 .avatar-image {
