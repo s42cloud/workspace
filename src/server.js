@@ -345,6 +345,15 @@ router.get('/api/applinks/:id/icon', requireAuth, async (req, res, next) => {
     }
 });
 
+router.all('/api/v1/*path', requireAuth, async (req, res, next) => {
+    try {
+        await cloudron.proxy(req, res);
+    } catch (error) {
+        if (res.headersSent) return res.destroy();
+        sendApiError(error, next, 'Failed to reach the Cloudron API');
+    }
+});
+
 router.get('/auth/login', tegel.oidcRedirectToLoginProvider);
 router.get('/auth/logout', tegel.logout('/'));
 router.get('/auth/callback', tegel.oidcCallback('/', '/?error=auth_failed'));

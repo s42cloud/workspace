@@ -16,6 +16,11 @@ const appsError = ref('');
 const loginProviderName = ref('OpenID');
 const dashboardUrl = ref('');
 const displayName = computed(() => user.value?.displayName || user.value?.username || '');
+const profile = computed(() => ({
+  ...user.value,
+  isAtLeastOwner: user.value?.role === 'owner',
+  isAtLeastAdmin: user.value?.role === 'owner' || user.value?.role === 'admin'
+}));
 const loginLabel = computed(() => `Log in with ${loginProviderName.value || 'OpenID'}`);
 let refreshingApps = false;
 
@@ -36,15 +41,11 @@ fetcher.globalOptions.errorHook = (error) => {
     return;
   }
 
-  if (error.status >= 500) {
-    console.error(error);
-    return;
-  }
-
-  throw error;
+  if (error.status >= 500) console.error(error);
 };
 
 provide('user', user);
+provide('profile', profile);
 provide('apps', apps);
 provide('appsError', appsError);
 provide('refreshApps', fetchApps);
@@ -127,6 +128,10 @@ const profileMenu = [{
 }, {
   label: 'Profile',
   action: () => router.push('/profile')
+}, {
+  label: 'Settings',
+  visible: () => profile.value.isAtLeastAdmin,
+  action: () => router.push('/settings')
 }, {
   separator: true
 }, {

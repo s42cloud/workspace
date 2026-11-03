@@ -18,6 +18,8 @@ After login, the browser holds only the hub session cookie. The server exchanges
 
 The box drops `admin` unless the caller is this app and the user is an admin. The app list stays the normal-user field set. Profile actions that the exchanged token cannot perform open the Cloudron dashboard (`dashboardUrl`).
 
+The admin settings pages (`/#/settings/...`, ported from the old s42 dashboard) use the models in `frontend/src/models/`. They call `/api/v1/*` on the hub itself, and `cloudron.proxy()` forwards those requests to the same path on `CLOUDRON_API_ORIGIN` with the dashboard JWT. The box checks the scope and role on each route. Log links open `logs.html` on the dashboard.
+
 ## Develop
 
 Create an OpenID client on a Cloudron. Redirect URI is `http://localhost:3000/auth/callback`. The client needs a secret, because token exchange rejects public clients. `./develop.sh` writes a `.env.sh` template if missing. Fill it in, then:
