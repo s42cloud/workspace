@@ -79,5 +79,5 @@ export async function getStatus() {
 }
 
 export async function submit(body) {
-    await requestJson('/api/v1/provision/workspace', { method: 'POST', json: body });
+    return await requestJson('/api/v1/provision/workspace', { method: 'POST', json: body });
 }

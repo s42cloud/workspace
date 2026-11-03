@@ -8,7 +8,7 @@ Reuse patterns from sibling s42 apps instead of inventing new ones. Prefer panko
 
 ## Architecture
 
-Hub is an installed `io.cloudron.*` app. On a workspace that is not activated yet, the first page is the setup form. `GET /api/setup` and `POST /api/setup` are unauthenticated and call `GET /api/v1/provision/status` and `POST /api/v1/provision/workspace`. The form collects the admin account and the apps to install. When that finishes, the page shows the normal login.
+Hub is an installed `io.cloudron.*` app. On a workspace that is not activated yet, the first page is the setup form. `GET /api/setup` and `POST /api/setup` are unauthenticated and call `GET /api/v1/provision/status` and `POST /api/v1/provision/workspace`. The form collects the admin account and the apps to install. The setup response includes a one-time login token. When installation finishes, the page opens `/auth/login` with that token so the IdP signs the admin in without asking for the password again.
 
 After login, the browser holds only the hub session cookie. The server exchanges the user's access token for a dashboard JWT with scope `profile apps admin` (`tegel.tokenForUser(user, 'dashboard', { scope: 'profile apps admin' })`) and calls `CLOUDRON_API_ORIGIN`:
 

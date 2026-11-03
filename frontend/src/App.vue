@@ -92,7 +92,11 @@ async function fetchApps() {
   }
 }
 
-function onSetupDone() {
+function onSetupDone(token) {
+  if (typeof token === 'string' && token) {
+    window.location.href = '/auth/login?autoLoginToken=' + encodeURIComponent(token);
+    return;
+  }
   setupStatus.value = null;
 }
 

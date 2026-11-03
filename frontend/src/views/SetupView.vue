@@ -20,6 +20,7 @@ const busy = ref(false);
 const installing = ref(!!props.status.workspace?.active);
 const message = ref(props.status.workspace?.message || '');
 const errorMessage = ref(props.status.workspace?.errorMessage || '');
+const autoLoginToken = ref('');
 let timer = null;
 
 function stopPolling() {
@@ -46,7 +47,7 @@ async function poll() {
 
   if (result.body.activated && !result.body.workspace?.active) {
     stopPolling();
-    emit('done');
+    emit('done', autoLoginToken.value);
     return;
   }
 
@@ -76,6 +77,7 @@ async function onSubmit() {
     return;
   }
 
+  autoLoginToken.value = result.body?.token || '';
   installing.value = true;
   message.value = 'Installing apps';
   poll();

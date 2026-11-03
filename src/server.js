@@ -60,8 +60,8 @@ router.post('/api/setup', async (req, res, next) => {
     if (!Array.isArray(apps)) return next(new HttpError(400, 'apps must be an array'));
 
     try {
-        await setup.submit({ username, password, email, displayName: displayName || '', apps });
-        res.status(201).json({});
+        const result = await setup.submit({ username, password, email, displayName: displayName || '', apps });
+        res.status(201).json({ token: result?.token || '' });
     } catch (error) {
         sendApiError(error, next, 'Failed to set up the workspace');
     }
