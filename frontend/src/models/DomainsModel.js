@@ -12,6 +12,7 @@ const providers = [
   { name: 'GoDaddy', value: 'godaddy' },
   { name: 'Google Cloud DNS', value: 'gcdns' },
   { name: 'Hetzner Cloud', value: 'hetznercloud' },
+  { name: 'Hostinger', value: 'hostinger' },
   { name: 'Infomaniak', value: 'infomaniak' },
   { name: 'INWX', value: 'inwx' },
   { name: 'Linode', value: 'linode' },
@@ -20,6 +21,7 @@ const providers = [
   { name: 'Netcup', value: 'netcup' },
   { name: 'OVH', value: 'ovh' },
   { name: 'Porkbun', value: 'porkbun' },
+  { name: 'Scaleway', value: 'scaleway' },
   { name: 'Vultr', value: 'vultr' },
   { name: 'Wildcard', value: 'wildcard' },
   { name: 'Manual (not recommended)', value: 'manual' },
@@ -55,7 +57,13 @@ function filterConfigForProvider(provider, config) {
     case 'hetznercloud':
       props = ['token'];
       break;
+    case 'hostinger':
+      props = ['token'];
+      break;
     case 'infomaniak':
+      props = ['token'];
+      break;
+    case 'scaleway':
       props = ['token'];
       break;
     case 'vultr':

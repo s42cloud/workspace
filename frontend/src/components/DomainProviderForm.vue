@@ -266,10 +266,22 @@ function onGcdnsFileInputChange(event) {
       <MaskedInput id="hetznerTokenInput" v-model="dnsConfig.token" required />
     </FormGroup>
 
+    <!-- Hostinger -->
+    <FormGroup v-if="provider === 'hostinger'">
+      <label for="hostingerTokenInput">{{ 'Hostinger API token' }}</label>
+      <MaskedInput id="hostingerTokenInput" v-model="dnsConfig.token" required />
+    </FormGroup>
+
     <!-- Infomaniak -->
     <FormGroup v-if="provider === 'infomaniak'">
       <label for="infomaniakTokenInput">{{ 'Infomaniak API token' }}</label>
       <MaskedInput id="infomaniakTokenInput" v-model="dnsConfig.token" required />
+    </FormGroup>
+
+    <!-- Scaleway -->
+    <FormGroup v-if="provider === 'scaleway'">
+      <label for="scalewayTokenInput">{{ 'Scaleway API secret key' }}</label>
+      <MaskedInput id="scalewayTokenInput" v-model="dnsConfig.token" required />
     </FormGroup>
 
     <!-- Vultr -->
