@@ -13,6 +13,6 @@
     },
     "license": "UNLICENSED",
     "dependencies": {
-        "@cloudron/tegel": "^2.4.0"
+        "@cloudron/tegel": "^2.7.0"
     }
 }
