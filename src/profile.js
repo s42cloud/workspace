@@ -89,12 +89,12 @@ export async function disablePasskey(user, password) {
 
 export async function listAppPasswords(user) {
     const token = await cloudron.dashboardToken(user);
-    return await cloudron.requestJson('/api/v1/app_passwords', token);
+    return await cloudron.requestJson('/api/v1/app_tokens', token);
 }
 
 export async function addAppPassword(user, { identifiers, name, expirationTime }) {
     const token = await cloudron.dashboardToken(user);
-    return await cloudron.requestJson('/api/v1/app_passwords', token, {
+    return await cloudron.requestJson('/api/v1/app_tokens', token, {
         method: 'POST',
         json: { identifiers, name, expirationTime }
     });
@@ -102,7 +102,7 @@ export async function addAppPassword(user, { identifiers, name, expirationTime }
 
 export async function removeAppPassword(user, id) {
     const token = await cloudron.dashboardToken(user);
-    return await cloudron.requestJson(`/api/v1/app_passwords/${encodeURIComponent(id)}`, token, {
+    return await cloudron.requestJson(`/api/v1/app_tokens/${encodeURIComponent(id)}`, token, {
         method: 'DELETE'
     });
 }

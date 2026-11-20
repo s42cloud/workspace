@@ -71,12 +71,12 @@ async function refresh() {
 
   unavailable.value = false;
 
-  for (const password of result.body.appPasswords || []) {
+  for (const password of result.body.appTokens || []) {
     password.label = password.identifiers.map(identifierLabel).join(', ');
     password.expired = password.expirationTime && new Date(password.expirationTime) < new Date();
   }
 
-  passwords.value = result.body.appPasswords || [];
+  passwords.value = result.body.appTokens || [];
 }
 
 const form = useTemplateRef('form');
@@ -118,7 +118,7 @@ async function onSubmit() {
   passwordName.value = '';
   identifier.value = '';
   expirationTimeDate.value = '';
-  addedPassword.value = result.body.password;
+  addedPassword.value = result.body.token;
 
   await refresh();
 }
