@@ -64,7 +64,7 @@ async function refresh() {
       return;
     }
 
-    listError.value = result.message || 'Could not list app passwords';
+    listError.value = result.message || 'Could not list app tokens';
     notify({ type: 'danger', text: listError.value });
     return;
   }
@@ -111,7 +111,7 @@ async function onSubmit() {
   busy.value = false;
 
   if (!result.ok) {
-    addError.value = result.message || 'Failed to create password';
+    addError.value = result.message || 'Failed to create token';
     return;
   }
 
@@ -125,8 +125,8 @@ async function onSubmit() {
 
 async function onRemove(appPassword) {
   const yes = await inputDialog.value.confirm({
-    title: 'Remove app password',
-    message: `Remove app password "${appPassword.name}" ?`,
+    title: 'Remove app token',
+    message: `Remove app token "${appPassword.name}" ?`,
     confirmStyle: 'danger',
     confirmLabel: 'Remove',
     rejectLabel: 'Cancel',
@@ -137,7 +137,7 @@ async function onRemove(appPassword) {
 
   const result = await del(`/api/me/appPasswords/${encodeURIComponent(appPassword.id)}`);
   if (!result.ok) {
-    notify({ type: 'danger', text: result.message || 'Could not remove app password' });
+    notify({ type: 'danger', text: result.message || 'Could not remove app token' });
     return;
   }
 
@@ -193,7 +193,7 @@ onMounted(async () => {
     <InputDialog ref="inputDialog" />
 
     <Dialog ref="newDialog"
-      title="Add app password"
+      title="Add app token"
       :confirm-busy="busy"
       :confirm-active="addedPassword || (!busy && isFormValid)"
       :confirm-label="addedPassword ? '' : 'Add'"
@@ -211,7 +211,7 @@ onMounted(async () => {
               <fieldset :disabled="busy">
                 <input style="display: none" type="submit"/>
                 <FormGroup>
-                  <label for="passwordName">Password name</label>
+                  <label for="passwordName">Token name</label>
                   <TextInput id="passwordName" v-model="passwordName" required/>
                 </FormGroup>
 
@@ -228,34 +228,34 @@ onMounted(async () => {
             </form>
           </div>
           <div v-else>
-            <p>Use the following password to authenticate against the app:</p>
+            <p>Use the following token to authenticate:</p>
             <InputGroup>
               <TextInput v-model="addedPassword" readonly style="flex-grow: 1;"/>
               <ClipboardButton :value="addedPassword" />
             </InputGroup>
-            <p>Please copy the password now. It won't be shown again for security purposes.</p>
+            <p>Please copy the token now. It won't be shown again for security purposes.</p>
           </div>
         </Transition>
       </div>
     </Dialog>
 
-    <Section title="App passwords">
+    <Section title="App tokens">
       <template #header-buttons>
         <Button v-if="!unavailable" @click="newDialog.open()">Add</Button>
       </template>
 
       <div v-if="unavailable" class="app-passwords-placeholder">
-        App passwords are managed in the Cloudron dashboard.
+        App tokens are managed in the Cloudron dashboard.
         <a v-if="dashboardUrl" :href="dashboardUrl" target="_blank" rel="noopener noreferrer">Open the Cloudron dashboard</a>
       </div>
 
       <template v-else>
-        <div>App passwords are a security measure to protect your Cloudron user account. If you need to access a Cloudron app from an untrusted mobile app or client, you can log in with your username and the alternate password generated here.</div>
+        <div>App tokens can be used to authenticate with email and SFTP, or as a Bearer token for an app's REST API when the app supports it.</div>
         <br/>
 
         <ProgressBar v-if="loading" mode="indeterminate" :show-label="false" :slim="true" :show-track="false"/>
         <div v-else-if="listError" class="app-passwords-placeholder">{{ listError }}</div>
-        <div v-else-if="passwords.length === 0" class="app-passwords-placeholder">No app passwords</div>
+        <div v-else-if="passwords.length === 0" class="app-passwords-placeholder">No app tokens</div>
         <div v-else class="app-passwords-list">
           <ListItem
             v-for="password in passwords"
