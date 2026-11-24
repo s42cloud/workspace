@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title><%= name %> Login</title>
+
+    <script id="cloudron-config" type="application/json">
+      <%- JSON.stringify({ iconUrl, name, note, submitUrl, passkeyAuthOptionsUrl, passkeyLoginUrl, footer, language }).replace(/</g, '\\u003c') %>
+    </script>
+
+  </head>
+
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/oidc/login.js"></script>
+  </body>
+</html>

@@ -9,7 +9,6 @@ const { notify } = useNotify();
 
 const apps = inject('apps');
 const refreshApps = inject('refreshApps');
-const dashboardUrl = inject('dashboardUrl');
 
 const newDialog = useTemplateRef('newDialog');
 const inputDialog = useTemplateRef('inputDialog');
@@ -40,15 +39,9 @@ const busy = ref(false);
 const appsById = {};
 
 function identifierLabel(id) {
-  if (id === 'mail') return 'Email (IMAP/SMTP)';
-  if (id === 'webadmin') return 'Dashboard';
-
   const app = appsById[id];
-  if (!app) return id + ' (App not found)';
-
-  const ftp = app.manifest.addons && app.manifest.addons.localstorage && app.manifest.addons.localstorage.ftp;
-  const labelSuffix = ftp ? ' - including SFTP' : '';
-  return app.label ? app.label + ' (' + app.fqdn + ')' + labelSuffix : app.fqdn + labelSuffix;
+  if (!app) return id;
+  return `${app.label} (${app.fqdn})`;
 }
 
 async function refresh() {
@@ -56,14 +49,6 @@ async function refresh() {
 
   const result = await get('/api/me/appPasswords');
   if (!result.ok) {
-    // App passwords are only exposed to dashboard login tokens. The hub token is
-    // an exchanged JWT, so fall back to a link to the Cloudron dashboard instead
-    // of showing a 401.
-    if (result.status === 401) {
-      unavailable.value = true;
-      return;
-    }
-
     listError.value = result.message || 'Could not list app tokens';
     notify({ type: 'danger', text: listError.value });
     return;
@@ -154,26 +139,11 @@ function rebuildIdentifiers() {
 
   for (const id of Object.keys(appsById)) delete appsById[id];
 
-  // Dropdown identifiers are only for auth that accepts an app password:
-  // the dashboard, SFTP (localstorage.ftp), SSO apps with ldap / oidc / proxyAuth, and mail (IMAP/SMTP).
-  // Email-addon apps (Roundcube) are skipped but will work via the IMAP/SMTP. Custom OIDC clients are not listed.
+  // app passwords work for CalDAV, CardDAV and WebDAV of the app they are for
   (apps.value || []).forEach(function (app) {
-    if (!app.manifest || !app.manifest.addons) return;
-    if (app.manifest.addons.email) return;
-
-    const ftp = app.manifest.addons.localstorage && app.manifest.addons.localstorage.ftp;
-    const sso = app.sso && (app.manifest.addons.ldap || app.manifest.addons.oidc || app.manifest.addons.proxyAuth);
-    if (!ftp && !sso) return;
-
-    const labelSuffix = ftp ? ' - including SFTP' : '';
-    const label = app.label ? app.label + ' (' + app.fqdn + ')' + labelSuffix : app.fqdn + labelSuffix;
-    identifiers.value.push({ id: app.id, label: label });
-
+    identifiers.value.push({ id: app.id, label: `${app.label} (${app.fqdn})` });
     appsById[app.id] = app;
   });
-
-  identifiers.value.push({ id: 'webadmin', label: 'Dashboard' });
-  identifiers.value.push({ id: 'mail', label: 'Email (IMAP/SMTP)' });
 }
 
 watch(() => apps.value, rebuildIdentifiers, { immediate: true });
@@ -244,13 +214,10 @@ onMounted(async () => {
         <Button v-if="!unavailable" @click="newDialog.open()">Add</Button>
       </template>
 
-      <div v-if="unavailable" class="app-passwords-placeholder">
-        App tokens are managed in the Cloudron dashboard.
-        <a v-if="dashboardUrl" :href="dashboardUrl" target="_blank" rel="noopener noreferrer">Open the Cloudron dashboard</a>
-      </div>
+      <div v-if="unavailable" class="app-passwords-placeholder">App tokens are not available.</div>
 
       <template v-else>
-        <div>App tokens can be used to authenticate with email and SFTP, or as a Bearer token for an app's REST API when the app supports it.</div>
+        <div>App tokens sign in clients that cannot use the browser login, like calendar, contacts and file sync apps (CalDAV, CardDAV, WebDAV), or act as a Bearer token for the app's API.</div>
         <br/>
 
         <ProgressBar v-if="loading" mode="indeterminate" :show-label="false" :slim="true" :show-track="false"/>

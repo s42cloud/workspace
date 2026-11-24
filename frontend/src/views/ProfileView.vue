@@ -10,16 +10,18 @@ import PasswordChangeDialog from '../components/PasswordChangeDialog.vue';
 import DisableTwoFADialog from '../components/DisableTwoFADialog.vue';
 import EnableTwoFADialog from '../components/EnableTwoFADialog.vue';
 import Section from '../components/Section.vue';
+import { startRegistration } from '@simplewebauthn/browser';
 import { get, post, del } from '../api.js';
 
 const user = inject('user');
 const refreshUser = inject('refreshUser');
-const dashboardUrl = inject('dashboardUrl');
 const { notify } = useNotify();
 const router = useRouter();
 
 const savingDisplayName = ref(false);
-const loginTokenCounts = ref({ webadminTokenCount: 0, cliTokenCount: 0 });
+const passkeyBusy = ref(false);
+// passkeys are bound to hub.<domain>, so they need https
+const canUsePasskeys = window.location.protocol === 'https:';
 const sessions = ref([]);
 const sessionsLoading = ref(true);
 const sessionsError = ref('');
@@ -121,60 +123,24 @@ async function onTwoFADisableSuccess() {
   await refreshUser();
 }
 
-function openDashboard() {
-  if (dashboardUrl.value) window.location.href = dashboardUrl.value;
+async function onPasskeySetup() {
+  passkeyBusy.value = true;
+  try {
+    const options = await post('/api/me/passkey/registration_options', {});
+    if (!options.ok) throw new Error(options.message || 'Could not start passkey setup');
+
+    const response = await startRegistration({ optionsJSON: options.body });
+    const result = await post('/api/me/passkey/register', { response, name: 'Passkey' });
+    if (!result.ok) throw new Error(result.message || 'Could not register passkey');
+
+    notify({ type: 'success', text: 'Passkey added' });
+    await refreshUser();
+  } catch (error) {
+    if (error.name !== 'NotAllowedError') notify({ type: 'danger', text: error.message || 'Could not register passkey' });
+  }
+  passkeyBusy.value = false;
 }
 
-function sessionTitle(session) {
-  if (session.clientId === 'cid-cli') return 'Cloudron CLI';
-  if (session.browser) return session.browser;
-  if (session.device) return session.device;
-  return 'Unknown device';
-}
-
-function sessionSubtitle(session) {
-  if (session.clientId === 'cid-cli' && !session.os) return 'CLI';
-  return [ session.os, session.device ].filter(Boolean).join(' / ') || 'Unknown platform';
-}
-
-function sessionLocation(session) {
-  const parts = [ session.city, session.country ].filter(Boolean);
-  return parts.length ? parts.join(', ') : (session.ip || 'Unknown location');
-}
-
-function sessionIconClass(session) {
-  const browser = (session.browser || '').toLowerCase();
-  const os = (session.os || '').toLowerCase();
-  const device = (session.device || '').toLowerCase();
-
-  if (browser.includes('firefox')) return 'fa-brands fa-firefox-browser';
-  if (browser.includes('chrome')) return 'fa-brands fa-chrome';
-  if (browser.includes('edge')) return 'fa-brands fa-edge';
-  if (browser.includes('safari')) return 'fa-brands fa-safari';
-
-  if (os.includes('android')) return 'fa-brands fa-android';
-  if (os.includes('ios') || os.includes('mac')) return 'fa-brands fa-apple';
-  if (os.includes('windows')) return 'fa-brands fa-windows';
-
-  if (device === 'mobile' || device === 'tablet') return 'fa-solid fa-mobile-screen';
-  return 'fa-solid fa-desktop';
-}
-
-function sessionIconStyle(session) {
-  const browser = (session.browser || '').toLowerCase();
-  const os = (session.os || '').toLowerCase();
-
-  let color = '#6b7280';
-  if (browser.includes('firefox')) color = '#ff7139';
-  else if (browser.includes('chrome')) color = '#34a853';
-  else if (browser.includes('edge')) color = '#0a66c2';
-  else if (browser.includes('safari')) color = '#1f6feb';
-  else if (os.includes('android')) color = '#3ddc84';
-  else if (os.includes('ios') || os.includes('mac')) color = '#111111';
-  else if (os.includes('windows')) color = '#0078d4';
-
-  return { fontSize: '22px', color };
-}
 
 async function loadSessions() {
   const result = await get('/api/me/sessions');
@@ -187,10 +153,6 @@ async function loadSessions() {
     return;
   }
 
-  loginTokenCounts.value = {
-    webadminTokenCount: result.body.webadminTokenCount || 0,
-    cliTokenCount: result.body.cliTokenCount || 0
-  };
   sessions.value = result.body.sessions || [];
 }
 
@@ -239,7 +201,6 @@ onMounted(async function () {
     <DisableTwoFADialog ref="disableTwoFADialog" @success="onTwoFADisableSuccess"/>
     <EnableTwoFADialog
       ref="enableTwoFADialog"
-      :dashboard-url="dashboardUrl"
       @success="onEnableTwoFASuccess"
     />
 
@@ -324,7 +285,8 @@ onMounted(async function () {
             </FormGroup>
             <div v-if="user?.id" class="settings-actions">
               <Button tool plain v-if="user?.hasPasskey" @click="onTwoFADisable('passkey')">Disable</Button>
-              <Button tool plain v-else-if="dashboardUrl" @click="openDashboard()">Set up in dashboard</Button>
+              <Button tool plain v-else-if="canUsePasskeys" :loading="passkeyBusy" :disabled="passkeyBusy" @click="onPasskeySetup()">Set up</Button>
+              <span v-else class="text-muted">Available once the workspace has a domain</span>
             </div>
           </SettingsItem>
         </div>
@@ -333,35 +295,28 @@ onMounted(async function () {
 
     <AppPasswords/>
 
-    <Section title="Login sessions">
+    <Section title="App sessions">
       <SettingsItem>
         <FormGroup>
-          <div>You have {{ loginTokenCounts.webadminTokenCount }} active browser session(s) and {{ loginTokenCounts.cliTokenCount }} CLI token(s).</div>
+          <div>Apps you are signed in to. Removing one signs you out of that app.</div>
         </FormGroup>
         <div class="settings-actions">
-          <Button plain @click="onLogoutAll">Log out from all</Button>
+          <Button plain @click="onLogoutAll">Log out everywhere</Button>
         </div>
       </SettingsItem>
-
       <div v-if="sessionsError" class="session-placeholder">{{ sessionsError }}</div>
       <div v-else-if="sessionsLoading" class="session-placeholder">Loading sessions…</div>
       <div v-else-if="sessions.length === 0" class="session-placeholder">No active sessions</div>
       <div v-else class="session-list">
         <div v-for="session in sessions" :key="session.id" class="session-item">
           <div class="session-main">
-            <div class="session-icon">
-              <i :class="sessionIconClass(session)" :style="sessionIconStyle(session)" aria-hidden="true"></i>
-            </div>
             <div class="session-details">
-              <div class="session-title">{{ sessionTitle(session) }}<span v-if="session.current"> (current)</span></div>
-              <div>{{ sessionSubtitle(session) }}</div>
-              <div>{{ sessionLocation(session) }}</div>
-              <div>IP: {{ session.ip || 'Unknown' }}</div>
-              <div>{{ prettyLongDate(session.lastUsedTime || session.creationTime) }}</div>
+              <div class="session-title">{{ session.name }}</div>
+              <div>Since {{ prettyLongDate(session.creationTime) }}</div>
             </div>
           </div>
           <div class="session-action">
-            <Button plain @click="onRemoveSession(session)">{{ session.current ? 'Log out' : 'Remove' }}</Button>
+            <Button plain @click="onRemoveSession(session)">Remove</Button>
           </div>
         </div>
       </div>

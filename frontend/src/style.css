@@ -72,3 +72,24 @@
     color: #927f7f;
   }
 }
+
+/* shared layout of the admin settings pages */
+.settings-page {
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--header-offset) 24px 48px;
+  box-sizing: border-box;
+}
+
+.settings-page-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

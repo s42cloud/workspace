@@ -3,10 +3,6 @@ import { computed, ref, useTemplateRef } from 'vue';
 import { Button, ClipboardAction, Dialog, TextInput, InputGroup, FormGroup } from '@cloudron/pankow';
 import { post } from '../api.js';
 
-const props = defineProps({
-  dashboardUrl: { type: String, default: '' }
-});
-
 const emit = defineEmits([ 'success' ]);
 
 const dialog = useTemplateRef('dialog');
@@ -60,7 +56,7 @@ function onDownloadBackupCodes() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'cloudron-backup-codes.txt';
+  link.download = 'backup-codes.txt';
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -68,11 +64,6 @@ function onDownloadBackupCodes() {
 function onDialogClose() {
   if (!backupCodes.value.length) return;
   emit('success');
-}
-
-function openDashboard() {
-  if (!props.dashboardUrl) return;
-  window.location.href = props.dashboardUrl;
 }
 
 defineExpose({
@@ -140,10 +131,6 @@ defineExpose({
           </FormGroup>
         </form>
 
-        <p v-if="props.dashboardUrl" class="passkey-hint">
-          Prefer a passkey? Passkeys can only be set up from the Cloudron dashboard.
-          <a href="#" @click.prevent="openDashboard">Open the dashboard</a>
-        </p>
       </template>
     </div>
   </Dialog>

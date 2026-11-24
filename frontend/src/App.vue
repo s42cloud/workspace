@@ -3,6 +3,7 @@ import { ref, onMounted, computed, provide } from 'vue';
 import { useRouter } from 'vue-router';
 import { Menu, LoginView, Icon, fetcher } from '@cloudron/pankow';
 import SetupView from './views/SetupView.vue';
+import PasswordLogin from './components/PasswordLogin.vue';
 
 const router = useRouter();
 
@@ -10,27 +11,23 @@ const ready = ref(false);
 const profileMenuRef = ref(null);
 const avatarButton = ref(null);
 const user = ref(null);
-const setupStatus = ref(null);
+const config = ref({ name: 's42', domain: '', hubOrigin: '', setupStep: 'admin' });
 const apps = ref([]);
 const appsError = ref('');
-const loginProviderName = ref('OpenID');
-const dashboardUrl = ref('');
 const displayName = computed(() => user.value?.displayName || user.value?.username || '');
 const profile = computed(() => ({
   ...user.value,
   isAtLeastOwner: user.value?.role === 'owner',
   isAtLeastAdmin: user.value?.role === 'owner' || user.value?.role === 'admin'
 }));
-const loginLabel = computed(() => `Log in with ${loginProviderName.value || 'OpenID'}`);
+// the setup wizard until the domain is set. creating the admin signs them in, the domain step needs that session
+const inSetup = computed(() => config.value.setupStep !== 'done');
 let refreshingApps = false;
 
 fetcher.globalOptions.errorHook = (error) => {
   if (error instanceof TypeError) return console.error('Backend cannot be reached');
 
   if (error.status === 401) {
-    // Only a failed session check means the user is logged out. Other 401s
-    // (for example app passwords on a platform that only exposes them to
-    // dashboard login tokens) must not clear the session.
     let path = '';
     try { path = new URL(error.url, window.location.origin).pathname; } catch (e) { /* ignore */ }
 
@@ -50,14 +47,12 @@ provide('apps', apps);
 provide('appsError', appsError);
 provide('refreshApps', fetchApps);
 provide('refreshUser', fetchUser);
-provide('dashboardUrl', dashboardUrl);
+provide('config', config);
 
 async function fetchConfig() {
   try {
     const result = await fetcher.get('/api/config');
-    if (result.status !== 200) return;
-    if (result.body?.oidcProviderName) loginProviderName.value = result.body.oidcProviderName;
-    dashboardUrl.value = result.body?.dashboardUrl || '';
+    if (result.status === 200) config.value = result.body;
   } catch (error) {
     console.error('Failed to fetch config:', error);
   }
@@ -68,7 +63,7 @@ async function fetchUser() {
     const result = await fetcher.get('/api/me');
     if (result.status === 200) user.value = result.body.user;
   } catch (error) {
-    console.error('Failed to fetch user:', error);
+    user.value = null;
   }
 }
 
@@ -93,21 +88,14 @@ async function fetchApps() {
   }
 }
 
-function onSetupDone(token) {
-  if (typeof token === 'string' && token) {
-    window.location.href = '/auth/login?autoLoginToken=' + encodeURIComponent(token);
-    return;
-  }
-  setupStatus.value = null;
+async function onAdminCreated() {
+  await fetchConfig();
+  await fetchUser();
 }
 
-async function fetchSetup() {
-  try {
-    const result = await fetcher.get('/api/setup');
-    if (result.status === 200 && result.body?.configured && !result.body.activated) setupStatus.value = result.body;
-  } catch (error) {
-    console.error('Failed to fetch setup status:', error);
-  }
+async function onPasswordLogin() {
+  await fetchUser();
+  if (user.value && !inSetup.value) await fetchApps();
 }
 
 function login() {
@@ -141,27 +129,35 @@ const profileMenu = [{
 
 onMounted(async () => {
   await fetchConfig();
-  await fetchSetup();
-  if (!setupStatus.value) {
-    await fetchUser();
-    if (user.value) await fetchApps();
+
+  // with a domain the hub only lives on hub.<domain>
+  if (config.value.hubOrigin && window.location.origin !== config.value.hubOrigin) {
+    window.location.replace(config.value.hubOrigin + window.location.pathname + window.location.hash);
+    return;
   }
+
+  await fetchUser();
+  if (user.value && !inSetup.value) await fetchApps();
   ready.value = true;
 });
 </script>
 
 <template>
-  <div v-if="ready && setupStatus" class="login-wrapper">
-    <SetupView :status="setupStatus" @done="onSetupDone" />
+  <div v-if="ready && inSetup && (config.setupStep === 'admin' || profile.isAtLeastAdmin)" class="login-wrapper">
+    <SetupView :step="config.setupStep" @admin-created="onAdminCreated" />
+  </div>
+
+  <div v-else-if="ready && !user && !config.domain" class="login-wrapper">
+    <PasswordLogin :name="config.name" @success="onPasswordLogin" />
   </div>
 
   <div v-else-if="ready && !user" class="login-wrapper">
     <LoginView
       icon-url="/icon.svg"
-      title="Hub"
-      :login-label="loginLabel"
+      :title="config.name"
+      login-label="Log in"
       message="Your apps, one place"
-      footer="By Cloudron"
+      footer=""
       @login="login"
     />
   </div>

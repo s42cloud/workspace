@@ -1,0 +1,45 @@
+#!/usr/bin/env node
+
+// Admin commands inside the container: docker exec -it <container> s42 <command>
+//   status             processes and their state
+//   logs <name> [n]    last n lines of hub, caddy or an app id
+//   reset-domain       forget the domain, so the hub is reachable on http://<server ip> again
+
+import database from './database.js';
+import settings from './settings.js';
+import supervisor from './supervisorclient.js';
+
+async function main() {
+    const [ command, ...args ] = process.argv.slice(2);
+
+    switch (command) {
+    case 'status': {
+        for (const p of await supervisor.getStatus()) {
+            console.log(`${p.name.padEnd(16)} ${p.state.padEnd(10)} pid ${String(p.pid || '-').padEnd(8)} restarts ${p.restarts}`);
+        }
+        break;
+    }
+    case 'logs': {
+        if (!args[0]) throw new Error('usage: s42 logs <hub|caddy|app id> [lines]');
+        const name = [ 'hub', 'caddy' ].includes(args[0]) ? args[0] : `app-${args[0]}`;
+        console.log(await supervisor.getLogs(name, Number(args[1]) || 200));
+        break;
+    }
+    case 'reset-domain': {
+        database.open();
+        await settings.set(settings.DOMAIN_KEY, null);
+        database.close();
+        await supervisor.restartProcess('hub'); // the hub sends the config without domain when it starts
+        console.log('Domain removed. The hub is on http://<server ip> again, the apps are stopped.');
+        break;
+    }
+    default:
+        console.log('usage: s42 status | logs <name> [lines] | reset-domain');
+        process.exit(command ? 1 : 0);
+    }
+}
+
+main().catch(function (error) {
+    console.error(error.message);
+    process.exit(1);
+});

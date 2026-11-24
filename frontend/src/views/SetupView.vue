@@ -1,149 +1,98 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
-import { Button, Checkbox, EmailInput, FormGroup, PasswordInput, TextInput } from '@cloudron/pankow';
-import { get, post } from '../api.js';
+import { ref } from 'vue';
+import { Button, EmailInput, FormGroup, PasswordInput, TextInput } from '@cloudron/pankow';
+import DomainSetup from '../components/DomainSetup.vue';
+import { post } from '../api.js';
+
+// The first run wizard on http://<server ip>: create the admin, then set the domain
 
 const props = defineProps({
-  status: { type: Object, required: true }
+  step: { type: String, required: true }
 });
 
-const emit = defineEmits([ 'done' ]);
+const emit = defineEmits([ 'admin-created' ]);
 
 const displayName = ref('');
 const email = ref('');
 const username = ref('');
 const password = ref('');
-const apps = ref((props.status.apps || []).map(function (app) {
-  return { ...app, selected: true };
-}));
 const busy = ref(false);
-const installing = ref(!!props.status.workspace?.active);
-const message = ref(props.status.workspace?.message || '');
-const errorMessage = ref(props.status.workspace?.errorMessage || '');
-const autoLoginToken = ref('');
-let timer = null;
+const errorMessage = ref('');
 
-function stopPolling() {
-  if (timer) clearTimeout(timer);
-  timer = null;
-}
-
-async function poll() {
-  const result = await get('/api/setup');
-  if (!result.ok) {
-    errorMessage.value = result.message || 'Could not read setup status';
-    busy.value = false;
-    installing.value = false;
-    return;
-  }
-
-  if (result.body.workspace?.errorMessage) {
-    errorMessage.value = result.body.workspace.errorMessage;
-    busy.value = false;
-    installing.value = false;
-    stopPolling();
-    return;
-  }
-
-  if (result.body.activated && !result.body.workspace?.active) {
-    stopPolling();
-    emit('done', autoLoginToken.value);
-    return;
-  }
-
-  message.value = result.body.workspace?.message || 'Installing apps';
-  timer = setTimeout(poll, 2000);
-}
-
-async function onSubmit() {
+async function onCreateAdmin() {
   busy.value = true;
   errorMessage.value = '';
 
-  const selected = apps.value.filter(function (app) { return app.selected; }).map(function (app) {
-    return { appStoreId: app.appStoreId, subdomain: app.subdomain.trim().toLowerCase() };
-  });
-
-  const result = await post('/api/setup', {
+  const result = await post('/api/setup/admin', {
     username: username.value.trim(),
     password: password.value,
     email: email.value.trim(),
-    displayName: displayName.value.trim(),
-    apps: selected
+    displayName: displayName.value.trim()
   });
 
+  busy.value = false;
   if (!result.ok) {
-    errorMessage.value = result.message || 'Could not set up the workspace';
-    busy.value = false;
+    errorMessage.value = result.message || 'Could not create the admin account';
     return;
   }
 
-  autoLoginToken.value = result.body?.token || '';
-  installing.value = true;
-  message.value = 'Installing apps';
-  poll();
+  emit('admin-created');
 }
-
-onMounted(function () {
-  if (installing.value) {
-    busy.value = true;
-    poll();
-  }
-});
-
-onUnmounted(stopPolling);
 </script>
 
 <template>
   <div class="setup">
     <h1>Set up your workspace</h1>
+    <div class="setup-steps">
+      <span :class="{ active: props.step === 'admin' }">1. Admin account</span>
+      <span :class="{ active: props.step === 'domain' }">2. Domain</span>
+    </div>
 
-    <p v-if="installing" class="setup-message">{{ message || 'Installing apps' }}</p>
-    <p v-else-if="errorMessage" class="setup-error">{{ errorMessage }}</p>
-
-    <form v-if="!installing" @submit.prevent="onSubmit">
-      <FormGroup>
-        <TextInput v-model="displayName" placeholder="Your name" />
-      </FormGroup>
-      <FormGroup>
-        <EmailInput v-model="email" placeholder="Email" required />
-      </FormGroup>
-      <FormGroup>
-        <TextInput v-model="username" placeholder="Username" required />
-      </FormGroup>
-      <FormGroup>
-        <PasswordInput v-model="password" placeholder="Password" required />
-      </FormGroup>
-
-      <h2>Apps on {{ status.domain }}</h2>
-      <div v-for="app in apps" :key="app.appStoreId" class="setup-app">
-        <Checkbox v-model="app.selected" :label="app.title" />
-        <TextInput v-model="app.subdomain" :disabled="!app.selected" />
-      </div>
-
-      <Button :loading="busy" :disabled="busy" @click="onSubmit">Create account</Button>
+    <form v-if="props.step === 'admin'" @submit.prevent="onCreateAdmin">
+      <fieldset :disabled="busy">
+        <input type="submit" style="display: none;" />
+        <FormGroup>
+          <label for="setupName">Your name</label>
+          <TextInput id="setupName" v-model="displayName" />
+        </FormGroup>
+        <FormGroup>
+          <label for="setupEmail">Email</label>
+          <EmailInput id="setupEmail" v-model="email" required />
+        </FormGroup>
+        <FormGroup>
+          <label for="setupUsername">Username</label>
+          <TextInput id="setupUsername" v-model="username" required />
+        </FormGroup>
+        <FormGroup>
+          <label for="setupPassword">Password</label>
+          <PasswordInput id="setupPassword" v-model="password" required />
+          <small class="helper-text">At least 8 characters</small>
+        </FormGroup>
+        <p v-if="errorMessage" class="error-label">{{ errorMessage }}</p>
+        <Button :loading="busy" :disabled="busy || !email || !username || password.length < 8" @click="onCreateAdmin">Create admin account</Button>
+      </fieldset>
     </form>
+
+    <DomainSetup v-else />
   </div>
 </template>
 
 <style scoped>
 .setup {
-  max-width: 480px;
+  max-width: 560px;
   margin: 0 auto;
   padding: 48px 16px;
 }
 
-.setup-app {
+.setup-steps {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.setup-error {
-  color: var(--pankow-color-danger);
-}
-
-.setup-message {
+  gap: 24px;
+  margin-bottom: 24px;
   color: var(--pankow-color-text-secondary);
+}
+
+.setup-steps .active {
+  color: inherit;
+  font-weight: var(--pankow-font-weight-bold);
 }
 </style>

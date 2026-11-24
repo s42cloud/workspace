@@ -8,37 +8,21 @@ const router = useRouter();
 const profile = inject('profile');
 
 const items = [{
-  label: 'App links',
-  icon: 'fa-solid fa-link',
-  route: '/settings/applinks'
-}, {
-  label: 'Backups',
-  icon: 'fa-solid fa-database',
-  route: '/settings/backups'
-}, {
-  label: 'Branding',
-  icon: 'fa-solid fa-palette',
-  route: '/settings/branding'
-}, {
-  label: 'DNS',
-  icon: 'fa-solid fa-globe',
-  route: '/settings/dns'
-}, {
-  label: 'Firewall',
-  icon: 'fa-solid fa-shield-halved',
-  route: '/settings/firewall'
-}, {
-  label: 'Updates',
-  icon: 'fa-solid fa-rotate',
-  route: '/settings/updates'
-}, {
-  label: 'System',
-  icon: 'fa-solid fa-clock',
-  route: '/settings/system'
-}, {
   label: 'Users',
   icon: 'fa-solid fa-users',
   route: '/settings/users'
+}, {
+  label: 'Groups',
+  icon: 'fa-solid fa-user-group',
+  route: '/settings/groups'
+}, {
+  label: 'Apps',
+  icon: 'fa-solid fa-cubes',
+  route: '/settings/apps'
+}, {
+  label: 'Workspace',
+  icon: 'fa-solid fa-globe',
+  route: '/settings/workspace'
 }];
 
 onMounted(function () {

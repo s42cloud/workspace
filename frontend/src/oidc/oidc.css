@@ -1,0 +1,68 @@
+/* mobile touch sizing for the OIDC pages, imported only by the oidc entry points */
+
+@media (max-width: 576px), (hover: none) and (pointer: coarse) {
+  .public-page-layout {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .public-page-layout .public-page-layout-root > .public-page-layout-right {
+    padding-top: 32px;
+    padding-bottom: 20px;
+    gap: 1.5rem;
+  }
+
+  .public-page-layout h2 {
+    font-size: 28px;
+    line-height: 1.2;
+  }
+
+  .public-page-layout .public-page-layout-mobile-logo .cloudron-name {
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  .public-page-layout label {
+    font-size: 16px;
+    margin-top: 14px;
+    margin-bottom: 8px;
+  }
+
+  .public-page-layout .pankow-text-input,
+  .public-page-layout .pankow-password-input {
+    font-size: 16px;
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .public-page-layout .pankow-password-input {
+    padding-right: 48px;
+  }
+
+  .public-page-layout .pankow-password-reveal {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    padding: 11px;
+  }
+
+  .public-page-layout .pankow-button {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 16px;
+  }
+
+  .public-page-layout .error-label,
+  .public-page-layout .helper-text {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .public-page-layout .public-page-layout-root .footer {
+    position: static;
+    margin-top: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

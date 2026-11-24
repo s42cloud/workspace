@@ -1,18 +1,31 @@
 {
-    "name": "hub",
-    "version": "0.1.0",
+    "name": "s42-hub",
+    "version": "0.3.0",
     "type": "module",
-    "description": "Cloudron user dashboard",
+    "private": true,
+    "description": "s42 workspace: hub dashboard, OpenID provider and app supervisor",
     "main": "src/server.js",
+    "engines": {
+        "node": ">=24"
+    },
     "scripts": {
         "start": "node src/server.js",
-        "install:frontend": "cd frontend && npm install",
-        "build:frontend": "cd frontend && npm run build",
-        "dev:frontend": "cd frontend && npm run dev",
-        "build": "npm run install:frontend && npm run build:frontend"
+        "supervisor": "node src/supervisor.js",
+        "build": "cd frontend && npm install && npm run build",
+        "dev:frontend": "cd frontend && npm run dev"
     },
     "license": "UNLICENSED",
     "dependencies": {
-        "@cloudron/tegel": "^2.7.0"
+        "@cloudron/connect-lastmile": "^3.0.0",
+        "@cloudron/safetydance": "^3.2.0",
+        "@simplewebauthn/server": "^14.0.3",
+        "ejs": "^6.0.1",
+        "express": "^5.3.0",
+        "express-session": "^1.19.0",
+        "jose": "^6.2.12",
+        "openid-client": "^6.8.9",
+        "qrcode": "^1.5.4",
+        "session-file-store": "^1.5.0",
+        "speakeasy": "^2.0.0"
     }
 }

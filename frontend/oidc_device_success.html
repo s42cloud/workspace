@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>OpenID Device Success</title>
+
+    <script id="cloudron-config" type="application/json">
+      <%- JSON.stringify({ name }).replace(/</g, '\\u003c') %>
+    </script>
+
+  </head>
+
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/oidc/devicesuccess.js"></script>
+  </body>
+</html>

@@ -1,56 +1,75 @@
 # hub
 
-User dashboard for Cloudron: Node backend (`src/`) and Vue 3 UI (`frontend/`). It lists the apps and external links the signed-in user can open, and it shows their profile.
+The s42 workspace in one container: the hub (dashboard, setup wizard, admin settings), the OpenID provider that is
+the user database of all apps, and the apps themselves (chat, collab, cubby as Drive, contacts, calendar) behind caddy.
 
-Sibling s42 apps live in `../`. Shared Vue UI is `@cloudron/pankow` (source: `../../utils/pankow`). Shared Node helpers (Express app, OIDC, sessions) are `@cloudron/tegel` (source: `../../utils/tegel`). Platform code is `../../platform`. The profile and app-list API live in `../../platform/box`.
-
-Reuse patterns from sibling s42 apps instead of inventing new ones. Prefer pankow components and tegel APIs whenever they exist.
+Sibling s42 apps live in `../`. Shared Vue UI is `@cloudron/pankow` (source: `../../utils/pankow`). The apps use
+`@cloudron/tegel` (source: `../../utils/tegel`) and expect the Cloudron addon env (oidc, scim, app bridge). The OpenID
+provider and the SCIM server are ported from `../../platform/box/src` (`oidc/`, `oidcserver.js`, `scimserver.js`).
+Keep `src/oidc/` close to the box copy, so fixes can be carried over. The box modules it imports (`users.js`,
+`apps.js`, `oidcclients.js`, `settings.js`, ...) are SQLite versions here with the same function names.
 
 ## Architecture
 
-Hub is an installed `io.cloudron.*` app. On a workspace that is not activated yet, the first page is the setup form. `GET /api/setup` and `POST /api/setup` are unauthenticated and call `GET /api/v1/provision/status` and `POST /api/v1/provision/workspace`. The form collects the admin account and the apps to install. The setup response includes a one-time login token. When installation finishes, the page opens `/auth/login` with that token so the IdP signs the admin in without asking for the password again.
+Processes in the container (`src/supervisor.js` starts them, tini is PID 1):
 
-After login, the browser holds only the hub session cookie. The server exchanges the user's access token for a dashboard JWT with scope `profile apps admin` (`tegel.tokenForUser(user, 'dashboard', { scope: 'profile apps admin' })`) and calls `CLOUDRON_API_ORIGIN`:
+| process | user | port | |
+|---|---|---|---|
+| supervisor | root | unix socket `/run/s42/supervisor.sock` | writes `/etc/hosts`, loads the caddy config, (re)starts the apps, keeps logs in `/data/logs` |
+| caddy | s42-caddy | 80, 443 (published) | vhosts, Let's Encrypt certificates (HTTP-01) |
+| hub (`src/server.js`) | s42-hub | 3000 hub, 3001 OpenID, 3002 SCIM, 3100+ app bridges | owns all state in `/data/hub/hub.db` (SQLite) |
+| apps | s42-<id> | 4001-4005 | `/data/apps/<id>` as `APP_DATA_DIR`, code in `/opt/s42/apps/<id>` |
 
-- `GET /api/v1/profile` and the profile updates
-- `GET /api/v1/apps` and `GET /api/v1/applinks`
-- admin routes, when the signed-in user is an admin
+The hub owns the configuration and sends it to the supervisor (`src/runtime.js`, `PUT /config`) at startup and when the
+domain or the enabled apps change. The supervisor keeps no state.
 
-The box drops `admin` unless the caller is this app and the user is an admin. The app list stays the normal-user field set. Profile actions that the exchanged token cannot perform open the Cloudron dashboard (`dashboardUrl`).
+Setup: without a domain caddy serves the hub on port 80 for any host. The wizard creates the owner (who is signed in by
+password then), then asks for the domain and the wildcard A record. Setting the domain gets certificates for
+`hub.<domain>` and `<subdomain>.<domain>` of every enabled app, starts the apps and moves the hub to `https://hub.<domain>`;
+the wizard hands over with a one-time login token (`/auth/first-login#<token>`). The IP keeps answering only
+`/api/config`, `/api/setup*` and redirects everything else. `s42 reset-domain` inside the container goes back to IP mode.
 
-The admin settings pages (`/#/settings/...`, ported from the old s42 dashboard) use the models in `frontend/src/models/`. They call `/api/v1/*` on the hub itself, and `cloudron.proxy()` forwards those requests to the same path on `CLOUDRON_API_ORIGIN` with the dashboard JWT. The box checks the scope and role on each route. Log links open `logs.html` on the dashboard.
+Login: with a domain the hub signs in through its own provider (`src/hubauth.js`, client `hub`), which is also the SSO
+session for the apps. Without a domain `POST /api/auth/login` checks the password directly.
+
+App integration (`src/catalog.js`, `src/runtime.js`): each app gets the env the Cloudron addons would set
+(`CLOUDRON_OIDC_*`, `CLOUDRON_SCIM_*`, `CLOUDRON_APP_BRIDGE_ORIGIN`, `CLOUDRON_APP_ORIGIN`, ...) plus `PORT` and
+`APP_DATA_DIR`. The app bridge identifies the calling app by the port it connects to (`src/appbridge.js`). The apps
+reach `https://hub.<domain>` through `/etc/hosts` entries to 127.0.0.1. There is no outgoing mail yet.
 
 ## Develop
 
-Create an OpenID client on a Cloudron. Redirect URI is `http://localhost:3000/auth/callback`. The client needs a secret, because token exchange rejects public clients. `./develop.sh` writes a `.env.sh` template if missing. Fill it in, then:
-
 ```bash
-./develop.sh
+npm install
+cd frontend && npm install && npm run build && cd ..
+S42_DATA_DIR=./.data node src/server.js
 ```
 
-Frontend hot reload in a second terminal:
+This runs the hub without supervisor, caddy or apps (`runtime.apply()` logs "development mode"). Frontend hot reload:
+`cd frontend && npm run dev` (proxies `/api` and `/auth` to port 3000).
+
+## Build
 
 ```bash
-cd frontend/
-npm run dev
+docker build -t s42 .
+docker run -d --name s42 -p 80:80 -p 443:443 -v s42-data:/data s42
 ```
 
-## Test
+The apps are built from GitLab archives of `<APP>_REF` (branch or tag, default `main`), see the Dockerfile.
+`scripts/pack-local.sh` packs the sibling checkouts into `apps-local/` to build those instead.
+`TEGEL_REF` (default `main`) replaces the npm tegel in the apps until a release has `APP_DATA_DIR`.
 
-Charlie lifecycle tests live in `test/test.js`. CI runs `charlie run test.js` from `test/`. There is no `npm test` script.
+To test the domain mode on one machine, run with `-e S42_TLS=internal` and the domain `s42.localhost`: caddy issues the
+certificates from its own CA, which the processes in the container trust (`/run/s42/local-ca.crt`). `*.localhost`
+resolves to the machine without DNS. Browsers warn about that CA unless you import it (`docker cp s42:/run/s42/local-ca.crt .`).
 
-## Shared libraries
-
-- **Pankow** — Vue 3 components (`LoginView`, `Button`, `TextInput`, `ImagePicker`, `Menu`, …). Import from `@cloudron/pankow`. Do not add a parallel UI kit.
-- **Tegel** — `createExpressApp()`, `oidcRedirectToLoginProvider`, `oidcCallback`, `logout`, `requireAuth`, `tokenForUser`, `HttpError`.
+Inside the container: `s42 status`, `s42 logs <hub|caddy|app id> [lines]`, `s42 reset-domain`.
 
 ## Code style
 
 - Javascript ESM
 - Single quotes, semicolons
 - Function declarations, not function expressions
-- Functional patterns where possible
 - Remove trailing whitespace
 - Vue 3 `<script setup>`; use `@cloudron/pankow` as much as possible
-- Backend: tegel for the Express app, OIDC, and sessions
 - 4-space indent in `src/`; 2-space indent in `frontend/`

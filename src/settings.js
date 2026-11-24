@@ -1,0 +1,51 @@
+import database from './database.js';
+
+// key value store in the settings table. values are strings, the json helpers store objects
+
+const OIDC_COOKIE_SECRET_KEY = 'oidc_cookie_secret';
+const LANGUAGE_KEY = 'language';
+const DOMAIN_KEY = 'domain'; // workspace domain. apps run on <subdomain>.<domain>, the hub on hub.<domain>
+const WORKSPACE_NAME_KEY = 'workspace_name';
+const ACME_EMAIL_KEY = 'acme_email';
+const SESSION_SECRET_KEY = 'session_secret';
+
+const DEFAULTS = {
+    [LANGUAGE_KEY]: 'en',
+    [WORKSPACE_NAME_KEY]: 's42',
+};
+
+async function get(name) {
+    const row = database.get('SELECT value FROM settings WHERE name = ?', name);
+    return row ? row.value : (DEFAULTS[name] ?? null);
+}
+
+async function set(name, value) {
+    if (value === null) {
+        database.run('DELETE FROM settings WHERE name = ?', name);
+        return;
+    }
+    database.run('INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value', name, String(value));
+}
+
+async function getJson(name) {
+    const value = await get(name);
+    return value === null ? null : JSON.parse(value);
+}
+
+async function setJson(name, value) {
+    await set(name, value === null ? null : JSON.stringify(value));
+}
+
+export default {
+    get,
+    set,
+    getJson,
+    setJson,
+
+    OIDC_COOKIE_SECRET_KEY,
+    LANGUAGE_KEY,
+    DOMAIN_KEY,
+    WORKSPACE_NAME_KEY,
+    ACME_EMAIL_KEY,
+    SESSION_SECRET_KEY,
+};

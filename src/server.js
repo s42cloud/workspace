@@ -1,384 +1,294 @@
+#!/usr/bin/env node
+
+import admin from './routes/admin.js';
+import appbridge from './appbridge.js';
+import apps from './apps.js';
+import AuditSource from './auditsource.js';
+import catalog from './catalog.js';
+import constants from './constants.js';
+import crypto from 'node:crypto';
+import database from './database.js';
+import dashboard from './dashboard.js';
+import express from 'express';
+import fs from 'node:fs';
+import hubauth from './hubauth.js';
+import logger from './logger.js';
+import oidcServer from './oidcserver.js';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import paths from './paths.js';
+import profile from './routes/profile.js';
+import runtime from './runtime.js';
+import safe from '@cloudron/safetydance';
+import scimServer from './scimserver.js';
+import session from 'express-session';
+import SessionFileStore from 'session-file-store';
+import settings from './settings.js';
+import supervisor from './supervisorclient.js';
+import users from './users.js';
+import workspace from './workspace.js';
+import { HttpError, lastMile } from '@cloudron/connect-lastmile';
 
-import * as tegel from '@cloudron/tegel';
-import { HttpError } from '@cloudron/tegel';
+const { log } = logger('server');
+const { handler } = profile;
 
-import { listApps, getAppIcon, getApplinkIcon } from './apps.js';
-import * as cloudron from './cloudron.js';
-import * as profile from './profile.js';
-import * as setup from './setup.js';
+// The hub: the dashboard and setup wizard on port 3000. In the same process run the OpenID provider (3001, below
+// /openid of hub.<domain>), the SCIM server for the apps (3002) and their app bridges (3100+).
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const isTestMode = process.env.NODE_ENV === 'test';
-
-const oidcConfig = process.env.CLOUDRON ? {} : {
-    issuer: process.env.OIDC_ISSUER_ORIGIN,
-    clientId: process.env.OIDC_CLIENT_ID,
-    clientSecret: process.env.OIDC_CLIENT_SECRET
-};
-
-const { app, router } = await tegel.createExpressApp(
-    isTestMode
-        ? { testMode: { username: 'testuser@test.com', email: 'testuser@test.com', name: 'Test User' } }
-        : { oidcConfig }
-);
-
-const requireAuth = tegel.requireAuth();
-
-function sendApiError(error, next, fallback) {
-    if (!error.status || error.status >= 500) console.error(fallback + ':', error);
-    next(new HttpError(error.status || 502, error.message || fallback));
+async function sessionSecret() {
+    let secret = await settings.get(settings.SESSION_SECRET_KEY);
+    if (!secret) {
+        secret = crypto.randomBytes(64).toString('hex');
+        await settings.set(settings.SESSION_SECRET_KEY, secret);
+    }
+    return secret;
 }
 
-function dataUrl(image) {
-    if (typeof image !== 'string') return null;
-    const match = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-    if (!match) return null;
-    return { contentType: match[1], buffer: Buffer.from(match[2], 'base64') };
+// puts the active user of the session into req.user
+async function loadUser(req, res, next) {
+    if (req.session?.userId) {
+        const user = await users.get(req.session.userId);
+        if (user && user.active) req.user = user;
+        else delete req.session.userId;
+    }
+    next();
+}
+
+function requireAuth(req, res, next) {
+    if (!req.user) return next(new HttpError(401, 'Not authenticated'));
+    next();
+}
+
+function requireAdmin(req, res, next) {
+    if (!req.user) return next(new HttpError(401, 'Not authenticated'));
+    if (!users.isAdmin(req.user)) return next(new HttpError(403, 'Admins only'));
+    next();
 }
 
 function nonEmptyString(value) {
     return typeof value === 'string' && !!value.trim();
 }
 
-router.get('/api/setup', async (_req, res, next) => {
-    try {
-        res.json(await setup.getStatus());
-    } catch (error) {
-        sendApiError(error, next, 'Failed to read setup status');
-    }
-});
+function regenerate(req) {
+    return new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
+}
 
-router.post('/api/setup', async (req, res, next) => {
-    const { username, password, email, displayName, apps } = req.body || {};
+async function signIn(req, user, sid) {
+    await regenerate(req);
+    req.session.userId = user.id;
+    if (sid) req.session.sid = sid;
+}
 
-    if (typeof username !== 'string' || typeof password !== 'string' || typeof email !== 'string') {
-        return next(new HttpError(400, 'username, password and email are required'));
-    }
-    if (displayName !== undefined && typeof displayName !== 'string') return next(new HttpError(400, 'displayName must be a string'));
-    if (!Array.isArray(apps)) return next(new HttpError(400, 'apps must be an array'));
+// the hub of a workspace with a domain is only served on hub.<domain>
+async function isHubHost(req) {
+    const { fqdn } = await dashboard.getLocation();
+    return !fqdn || req.hostname === fqdn;
+}
 
-    try {
-        const result = await setup.submit({ username, password, email, displayName: displayName || '', apps });
-        res.status(201).json({ token: result?.token || '' });
-    } catch (error) {
-        sendApiError(error, next, 'Failed to set up the workspace');
-    }
-});
+async function appsForUser(user) {
+    const processes = supervisor.isAvailable() ? await supervisor.getStatus() : [];
 
-router.get('/api/config', (_req, res) => {
-    res.json({
-        oidcProviderName: process.env.CLOUDRON_OIDC_PROVIDER_NAME || 'OpenID',
-        dashboardUrl: cloudron.dashboardUrl()
+    return (await apps.list()).filter(app => app.enabled && app.fqdn && apps.canAccess(app, user)).map(function (app) {
+        const process = processes.find(p => p.name === `app-${app.id}`);
+        const running = !supervisor.isAvailable() || process?.state === 'running';
+        return {
+            id: app.id,
+            label: app.label,
+            name: app.label,
+            fqdn: app.fqdn,
+            location: app.origin,
+            iconUrl: app.iconUrl,
+            installationState: 'installed',
+            runState: 'running',
+            health: running ? 'healthy' : 'unhealthy',
+        };
     });
-});
+}
 
-router.get('/api/healthcheck', (_req, res) => {
-    res.json({ status: 'ok' });
-});
-
-router.get('/api/me', requireAuth, async (req, res) => {
-    const user = req.user || {};
-
-    if (cloudron.isConfigured() && user.accessToken) {
-        try {
-            const fresh = await profile.getProfile(user);
-            return res.json({
-                user: {
-                    id: fresh.id || '',
-                    username: fresh.username || '',
-                    displayName: fresh.displayName || '',
-                    name: fresh.displayName || '',
-                    email: fresh.email || '',
-                    fallbackEmail: fresh.fallbackEmail || '',
-                    role: fresh.role || '',
-                    source: fresh.source || '',
-                    isLdapUser: !!fresh.isLdapUser,
-                    totpEnabled: !!fresh.totpEnabled,
-                    hasPasskey: !!fresh.hasPasskey,
-                    picture: fresh.hasAvatar ? `/api/me/avatar?ts=${Date.now()}` : ''
-                }
-            });
-        } catch (error) {
-            console.error('Failed to fetch profile:', error);
-        }
+function iconFile(appId) {
+    for (const name of [ 'logo.png', 'logo.svg' ]) {
+        const file = path.join(paths.APPS_CODE_DIR, appId, name);
+        if (fs.existsSync(file)) return file;
     }
+    return null;
+}
 
-    res.json({
-        user: {
-            id: '',
-            username: user.username || user.sub || '',
-            displayName: user.name || user.displayName || '',
-            name: user.name || user.displayName || '',
-            email: user.email || '',
-            fallbackEmail: '',
-            role: user.role || '',
-            source: '',
-            isLdapUser: false,
-            totpEnabled: false,
-            hasPasskey: false,
-            picture: user.picture || ''
-        }
+// a tiny page on hub.<domain> that hands the one-time token of the setup to the login page. The token is in the
+// fragment, which never reaches a server or a log
+const FIRST_LOGIN_PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Signing in</title></head><body><script>
+var token = decodeURIComponent(window.location.hash.slice(1));
+if (token) localStorage.cloudronFirstTimeToken = token;
+window.location.replace('/auth/login');
+</script></body></html>`;
+
+function createApp(secret) {
+    const app = express();
+    app.disable('x-powered-by');
+    app.set('trust proxy', 'loopback');
+    app.set('query parser', 'simple');
+
+    app.use(function (req, res, next) {
+        res.setHeader('X-Frame-Options', 'DENY');
+        res.setHeader('Content-Security-Policy', 'frame-ancestors \'none\'');
+        next();
     });
-});
 
-router.get('/api/me/avatar', requireAuth, async (req, res, next) => {
-    try {
-        const fresh = await profile.getProfile(req.user);
-        if (!fresh.hasAvatar || !fresh.id) return res.status(404).end();
+    app.get('/api/healthcheck', (req, res) => res.json({ status: 'ok' }));
 
-        const image = await profile.getAvatar(req.user, fresh.id);
-        res.set('Cache-Control', 'no-cache');
-        res.set('Content-Type', image.contentType);
-        res.status(200).send(image.buffer);
-    } catch (error) {
-        sendApiError(error, next, 'Failed to get avatar');
-    }
-});
+    // the avatar of a user, by id. it is the picture claim of the OpenID provider, so apps load it without a session
+    app.get('/api/v1/profile/avatar/:id', handler(async function (req, res) {
+        const user = await users.get(req.params.id);
+        const avatar = user ? await users.getAvatar(user) : null;
+        res.set('Cache-Control', 'public, max-age=300');
+        if (!avatar) return res.type('image/png').sendFile(path.join(paths.CODE_DIR, 'src', 'avatar.png'));
+        res.type(avatar.contentType).send(avatar.buffer);
+    }));
 
-router.post('/api/me/displayName', requireAuth, async (req, res, next) => {
-    if (!nonEmptyString(req.body?.displayName)) {
-        return next(new HttpError(400, 'displayName must be a non-empty string'));
-    }
+    app.get('/api/apps/:id/icon', function (req, res) {
+        const file = catalog.get(req.params.id) && iconFile(req.params.id);
+        if (!file) return res.status(404).end();
+        res.set('Cache-Control', 'public, max-age=3600').sendFile(file);
+    });
 
-    try {
-        await profile.setDisplayName(req.user, req.body.displayName.trim());
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to set display name');
-    }
-});
+    const FileStore = SessionFileStore(session);
+    fs.mkdirSync(paths.SESSIONS_DIR, { recursive: true });
+    app.use(session({
+        name: 's42.hub',
+        secret,
+        store: new FileStore({ path: paths.SESSIONS_DIR, logFn: () => {} }),
+        resave: false,
+        saveUninitialized: false,
+        rolling: true,
+        proxy: true,
+        cookie: { secure: 'auto', httpOnly: true, sameSite: 'lax', maxAge: 14 * 24 * 60 * 60 * 1000 },
+    }));
 
-router.post('/api/me/email', requireAuth, async (req, res, next) => {
-    if (!nonEmptyString(req.body?.email)) return next(new HttpError(400, 'email must be a non-empty string'));
-    if (!nonEmptyString(req.body?.password)) return next(new HttpError(400, 'password is required to change email'));
+    // with a domain the hub lives on https://hub.<domain>. The IP only serves the status the setup page polls
+    app.use(handler(async function (req, res, next) {
+        const { fqdn } = await dashboard.getLocation();
+        if (!fqdn || req.hostname === fqdn) return next();
+        if ([ '/api/config', '/api/setup', '/api/setup/certificate', '/api/healthcheck' ].includes(req.path)) return next();
+        if (req.method === 'GET' && !req.path.startsWith('/api/')) return res.redirect(`https://${fqdn}${req.originalUrl}`);
+        res.status(421).json({ message: `Use https://${fqdn}` });
+    }));
 
-    try {
-        await profile.setEmail(req.user, req.body.email.trim(), req.body.password);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to set email');
-    }
-});
+    app.use(express.json({ limit: '10mb' }));
+    app.use(handler(loadUser));
 
-router.post('/api/me/fallbackEmail', requireAuth, async (req, res, next) => {
-    if (typeof req.body?.fallbackEmail !== 'string') return next(new HttpError(400, 'fallbackEmail must be a string'));
-    if (!nonEmptyString(req.body?.password)) return next(new HttpError(400, 'password is required to change the recovery email'));
+    app.get('/api/config', handler(async function (req, res) {
+        const config = await workspace.getConfig();
+        res.json({ name: config.name, domain: config.domain, hubOrigin: config.hubOrigin, setupStep: await workspace.getSetupStep() });
+    }));
 
-    try {
-        await profile.setFallbackEmail(req.user, req.body.fallbackEmail.trim(), req.body.password);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to set recovery email');
-    }
-});
+    // the setup wizard. step 'admin' creates the owner and signs them in, then the owner sets the domain (admin api)
+    app.get('/api/setup', handler(async function (req, res) {
+        res.json({ step: await workspace.getSetupStep(), serverHost: req.hostname, signedIn: !!req.user });
+    }));
 
-router.post('/api/me/password', requireAuth, async (req, res, next) => {
-    if (!nonEmptyString(req.body?.password)) return next(new HttpError(400, 'password must be a non-empty string'));
-    if (!nonEmptyString(req.body?.newPassword)) return next(new HttpError(400, 'newPassword must be a non-empty string'));
+    // true once the proxy serves a valid certificate for hub.<domain>
+    app.get('/api/setup/certificate', handler(async function (req, res) {
+        const { fqdn } = await dashboard.getLocation();
+        const certificates = fqdn ? await workspace.getCertificates() : [];
+        res.json({ hubOrigin: await dashboard.getOrigin(), ready: !!certificates.find(c => c.host === fqdn)?.valid });
+    }));
 
-    try {
-        await profile.setPassword(req.user, req.body.password, req.body.newPassword);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to set password');
-    }
-});
+    app.post('/api/setup/admin', handler(async function (req, res) {
+        const { username, password, email, displayName } = req.body || {};
+        if (!nonEmptyString(username) || !nonEmptyString(password) || !nonEmptyString(email)) throw new HttpError(400, 'username, password and email are required');
+        if (displayName !== undefined && typeof displayName !== 'string') throw new HttpError(400, 'displayName must be a string');
 
-router.post('/api/me/avatar', requireAuth, async (req, res, next) => {
-    const image = dataUrl(req.body?.image);
-    if (!image) return next(new HttpError(400, 'image must be a base64 data URL'));
+        const id = await users.createOwner(email.trim(), username.trim(), password, (displayName || '').trim(), new AuditSource('setup', null, req.ip));
+        await signIn(req, await users.get(id));
+        res.status(201).json({ id });
+    }));
 
-    try {
-        await profile.setAvatar(req.user, image.buffer, image.contentType);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to set avatar');
-    }
-});
+    // login with username and password. only while there is no domain, after that the OpenID provider does this
+    app.post('/api/auth/login', handler(async function (req, res) {
+        if (await dashboard.getDomain()) throw new HttpError(409, 'Use the OpenID login');
 
-router.delete('/api/me/avatar', requireAuth, async (req, res, next) => {
-    try {
-        await profile.unsetAvatar(req.user);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to unset avatar');
-    }
-});
+        const { username, password, totpToken } = req.body || {};
+        if (!nonEmptyString(username) || !nonEmptyString(password)) throw new HttpError(400, 'username and password are required');
 
-router.get('/api/me/sessions', requireAuth, async (req, res, next) => {
-    try {
-        res.json(await profile.getSessions(req.user));
-    } catch (error) {
-        sendApiError(error, next, 'Failed to list sessions');
-    }
-});
+        const verifyFunc = username.includes('@') ? users.verifyWithEmail : users.verifyWithUsername;
+        const [error, user] = await safe(verifyFunc(username.trim(), password, users.SOURCE_WEBADMIN, { totpToken: totpToken || undefined }));
+        if (error?.challenge) return res.status(200).json(error.challenge);
+        if (error || !user) throw new HttpError(401, 'Username and password do not match');
 
-router.delete('/api/me/sessions/:id', requireAuth, async (req, res, next) => {
-    try {
-        await profile.removeSession(req.user, req.params.id);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to remove session');
-    }
-});
+        await signIn(req, user);
+        res.json({ ok: true });
+    }));
 
-router.delete('/api/me/sessions', requireAuth, async (req, res, next) => {
-    try {
-        await profile.removeAllSessions(req.user);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to remove sessions');
-    }
-});
+    app.get('/auth/login', handler(async function (req, res) {
+        const origin = await dashboard.getOrigin();
+        if (!origin) return res.redirect('/');
+        if (!await isHubHost(req)) return res.redirect(`${origin}/auth/login`);
 
-router.post('/api/me/totp/secret', requireAuth, async (req, res, next) => {
-    try {
-        res.json(await profile.setTotpSecret(req.user));
-    } catch (error) {
-        sendApiError(error, next, 'Failed to set up TOTP');
-    }
-});
+        const url = await hubauth.authorizationUrl(req.session);
+        req.session.save(() => res.redirect(url));
+    }));
 
-router.post('/api/me/totp/enable', requireAuth, async (req, res, next) => {
-    if (!nonEmptyString(req.body?.totpToken)) return next(new HttpError(400, 'totpToken must be a non-empty string'));
+    app.get('/auth/callback', handler(async function (req, res) {
+        const [error, claims] = await safe(hubauth.callback(req.session, req.originalUrl));
+        if (error) {
+            log('callback failed:', error.message);
+            return res.redirect('/?error=auth_failed');
+        }
 
-    try {
-        res.json(await profile.enableTotp(req.user, req.body.totpToken.trim()));
-    } catch (error) {
-        sendApiError(error, next, 'Failed to enable TOTP');
-    }
-});
+        const user = await users.getByUsername(claims.sub);
+        if (!user || !user.active) return res.redirect('/?error=auth_failed');
 
-router.post('/api/me/totp/disable', requireAuth, async (req, res, next) => {
-    if (!nonEmptyString(req.body?.password)) return next(new HttpError(400, 'password must be a non-empty string'));
+        await signIn(req, user, claims.sid);
+        req.session.save(() => res.redirect('/'));
+    }));
 
-    try {
-        await profile.disableTotp(req.user, req.body.password);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to disable TOTP');
-    }
-});
+    app.get('/auth/first-login', (req, res) => res.type('html').send(FIRST_LOGIN_PAGE));
 
-router.post('/api/me/passkey/disable', requireAuth, async (req, res, next) => {
-    if (!nonEmptyString(req.body?.password)) return next(new HttpError(400, 'password must be a non-empty string'));
+    app.get('/auth/logout', handler(async function (req, res) {
+        const sid = req.session?.sid;
+        if (sid) await safe(oidcServer.revokeBySessionUid(sid));
+        req.session.destroy(() => res.redirect('/'));
+    }));
 
-    try {
-        await profile.disablePasskey(req.user, req.body.password);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to disable passkey');
-    }
-});
+    app.use('/api/me', requireAuth, profile.create());
 
-router.get('/api/me/appPasswords', requireAuth, async (req, res, next) => {
-    try {
-        res.json(await profile.listAppPasswords(req.user));
-    } catch (error) {
-        sendApiError(error, next, 'Failed to list app passwords');
-    }
-});
+    app.get('/api/apps', requireAuth, handler(async function (req, res) {
+        res.json({ apps: await appsForUser(req.user) });
+    }));
 
-router.post('/api/me/appPasswords', requireAuth, async (req, res, next) => {
-    const { identifiers, name, expirationTime } = req.body || {};
+    app.use('/api/admin', requireAdmin, admin.create());
 
-    if (!nonEmptyString(name)) return next(new HttpError(400, 'name must be a non-empty string'));
-    if (!Array.isArray(identifiers) || identifiers.some(identifier => typeof identifier !== 'string')) {
-        return next(new HttpError(400, 'identifiers must be an array of strings'));
-    }
-    if (expirationTime !== null && expirationTime !== undefined && typeof expirationTime !== 'string') {
-        return next(new HttpError(400, 'expirationTime must be a string or null'));
-    }
+    app.use(express.static(paths.FRONTEND_DIST, { index: false }));
 
-    try {
-        res.status(201).json(await profile.addAppPassword(req.user, {
-            identifiers,
-            name: name.trim(),
-            expirationTime: expirationTime || null
-        }));
-    } catch (error) {
-        sendApiError(error, next, 'Failed to add app password');
-    }
-});
+    app.get('/{*path}', function (req, res) {
+        if (req.path.startsWith('/api/') || req.path.startsWith('/auth/')) return res.status(404).json({ message: 'Not found' });
+        res.sendFile(path.join(paths.FRONTEND_DIST, 'index.html'));
+    });
 
-router.delete('/api/me/appPasswords/:id', requireAuth, async (req, res, next) => {
-    try {
-        await profile.removeAppPassword(req.user, req.params.id);
-        res.status(204).end();
-    } catch (error) {
-        sendApiError(error, next, 'Failed to remove app password');
-    }
-});
+    app.use(lastMile());
 
-router.get('/api/apps', requireAuth, async (req, res, next) => {
-    try {
-        const apps = await listApps(req.user);
-        res.json({ apps });
-    } catch (error) {
-        sendApiError(error, next, 'Failed to list apps');
-    }
-});
+    return app;
+}
 
-router.get('/api/apps/:id/icon', requireAuth, async (req, res, next) => {
-    try {
-        const image = await getAppIcon(req.user, req.params.id);
-        res.set('Cache-Control', 'private, max-age=300');
-        res.set('Content-Type', image.contentType);
-        res.status(200).send(image.buffer);
-    } catch (error) {
-        if (error.status === 404) return res.status(404).end();
-        sendApiError(error, next, 'Failed to get app icon');
-    }
-});
-
-router.get('/api/applinks/:id/icon', requireAuth, async (req, res, next) => {
-    try {
-        const image = await getApplinkIcon(req.user, req.params.id);
-        res.set('Cache-Control', 'private, max-age=300');
-        res.set('Content-Type', image.contentType);
-        res.status(200).send(image.buffer);
-    } catch (error) {
-        if (error.status === 404) return res.status(404).end();
-        sendApiError(error, next, 'Failed to get link icon');
-    }
-});
-
-router.all('/api/v1/*path', requireAuth, async (req, res, next) => {
-    try {
-        await cloudron.proxy(req, res);
-    } catch (error) {
-        if (res.headersSent) return res.destroy();
-        sendApiError(error, next, 'Failed to reach the Cloudron API');
-    }
-});
-
-router.get('/auth/login', tegel.oidcRedirectToLoginProvider);
-router.get('/auth/logout', tegel.logout('/'));
-router.get('/auth/callback', tegel.oidcCallback('/', '/?error=auth_failed'));
-
-app.use(tegel.servePath(path.join(__dirname, '..', 'frontend', 'dist')));
-
-app.get('/*path', (req, res) => {
-    if (req.path.indexOf('/api/') === 0 || req.path.indexOf('/auth/') === 0) {
-        return res.status(404).json({ error: 'Not found' });
-    }
-    res.sendFile(path.join(__dirname, '..', 'frontend', 'dist', 'index.html'));
-});
+async function cleanup() {
+    await safe(oidcServer.cleanupExpired(), { debug: log });
+}
 
 async function start() {
-    const host = '0.0.0.0';
-    const port = 3000;
+    database.open();
 
-    app.listen(port, host, (error) => {
-        if (error) return console.error(`Failed to start server on port ${port}.`, error);
-        console.log(`Hub running at http://${host}:${port}`);
-    });
+    await oidcServer.start();
+    await scimServer.start();
+    await appbridge.start();
+
+    const app = createApp(await sessionSecret());
+    await new Promise(resolve => app.listen(constants.HUB_PORT, '127.0.0.1', resolve));
+    log(`hub listening on 127.0.0.1:${constants.HUB_PORT}`);
+
+    await runtime.apply();
+
+    setInterval(cleanup, 60 * 60 * 1000).unref();
 }
 
-if (!isTestMode) {
-    start().catch(console.error);
-}
-
-export { app };
+start().catch(function (error) {
+    log('fatal:', error);
+    process.exit(1);
+});

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title><%= name %> OpenID Error</title>
+
+    <script id="cloudron-config" type="application/json">
+      <%- JSON.stringify({ iconUrl, name, errorMessage, footer, language }).replace(/</g, '\\u003c') %>
+    </script>
+
+  </head>
+
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/oidc/error.js"></script>
+  </body>
+</html>

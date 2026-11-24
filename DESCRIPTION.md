@@ -1,8 +1,9 @@
 ### About
 
-Hub is the Cloudron dashboard for users. It shows the apps and links you can open, and your profile.
+s42 is a self-hosted workspace in one container: chat, documents, files, contacts and calendar with one login.
 
 ### Features
 
-* **App grid**: Every app and external link you have access to, with search and drag-and-drop ordering.
-* **Profile**: Your name, email, avatar, password, two-factor authentication and login sessions. App passwords are linked from the Cloudron dashboard when the API does not expose them to Hub.
+* **Hub**: every app in one place, with search and drag-and-drop ordering.
+* **One account**: the hub is the OpenID provider of all apps, with two-factor authentication (TOTP, passkeys) and app passwords for CalDAV, CardDAV and WebDAV clients.
+* **Setup wizard**: create the admin, point a wildcard DNS record at the server, and the certificates are set up.

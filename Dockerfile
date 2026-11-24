@@ -1,20 +1,88 @@
-FROM cloudron/node-base:24-20261021@sha256:7435d8aca138ce01cfca4cd7ec05683223b8f5d7198c9abdaaefa1b6ba14b4c6
+# s42 workspace in one container: the hub (dashboard, setup wizard, OpenID provider), the apps and caddy.
+#
+#   docker build -t s42 .
+#   docker run -d --name s42 -p 80:80 -p 443:443 -v s42-data:/data s42
+#
+# Each app is built from a GitLab archive of its <APP>_REF, a branch or a tag. Pin tags here once the apps have them.
+# scripts/pack-local.sh builds from the sibling checkouts instead (apps-local/).
 
-RUN mkdir -p /app/code
-WORKDIR /app/code
+ARG NODE_BASE=cloudron/node-base:24-20261021@sha256:7435d8aca138ce01cfca4cd7ec05683223b8f5d7198c9abdaaefa1b6ba14b4c6
+ARG CADDY_IMAGE=caddy:2
+# until a tegel release has APP_DATA_DIR, the apps get tegel from this ref. set to "" to use the npm release
+ARG TEGEL_REF=main
 
-# HUB_COMMIT is a reference for renovate when building from main. The pipeline always builds from the branch it is run on
-# renovate: datasource=git-refs packageName=https://git.cloudron.io/s42/hub branch=main
-ARG HUB_COMMIT=c9573951360dfa1827e3c4c4ee220e385276b3e5
+FROM ${NODE_BASE} AS builder
+COPY scripts/build-app.sh /build/build-app.sh
+COPY apps-local/ /build/local/
 
-COPY . /app/code/
+FROM builder AS app-chat
+ARG CHAT_REF=main
+ARG TEGEL_REF
+RUN /build/build-app.sh chat "${CHAT_REF}" "${TEGEL_REF}"
 
-WORKDIR /app/code/frontend
-RUN npm i && npm run build
+FROM builder AS app-collab
+ARG COLLAB_REF=main
+ARG TEGEL_REF
+RUN /build/build-app.sh collab "${COLLAB_REF}" "${TEGEL_REF}"
 
-WORKDIR /app/code
-RUN npm i
+FROM builder AS app-cubby
+ARG CUBBY_REF=main
+ARG TEGEL_REF
+RUN /build/build-app.sh cubby "${CUBBY_REF}" "${TEGEL_REF}"
 
-COPY start.sh /app/pkg/start.sh
+FROM builder AS app-contacts
+ARG CONTACTS_REF=main
+ARG TEGEL_REF
+RUN /build/build-app.sh contacts "${CONTACTS_REF}" "${TEGEL_REF}"
 
-CMD [ "/app/pkg/start.sh" ]
+FROM builder AS app-calendar
+ARG CALENDAR_REF=main
+ARG TEGEL_REF
+RUN /build/build-app.sh calendar "${CALENDAR_REF}" "${TEGEL_REF}"
+
+FROM ${NODE_BASE} AS hub
+WORKDIR /opt/s42/hub
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY frontend/package.json frontend/package-lock.json ./frontend/
+RUN cd frontend && npm ci --no-audit --no-fund
+COPY frontend ./frontend
+RUN cd frontend && npm run build && rm -rf node_modules
+COPY src ./src
+
+FROM ${CADDY_IMAGE} AS caddy
+
+FROM ${NODE_BASE}
+
+# tini as init, libcap for the caddy port capability, the rest is for the search index of cubby (recoll)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends tini libcap2-bin \
+        recollcmd recoll libjson-perl libimage-exiftool-perl libwpd-tools poppler-utils unrtf untex wv pdftk antiword fonts-nanum djvulibre-bin \
+        python3-chardet python3-py7zr python3-chm python3-icalendar python3-lxml python3-mido python3-mutagen python3-rarfile && \
+    rm -rf /var/cache/apt /var/lib/apt/lists
+
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
+RUN setcap cap_net_bind_service=+ep /usr/bin/caddy
+
+# one system user per process. fixed ids keep the ownership of /data stable across image updates
+RUN set -e; uid=2000; \
+    for name in hub caddy chat collab cubby contacts calendar; do \
+        useradd --system --uid "${uid}" --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "s42-${name}"; \
+        uid=$((uid + 1)); \
+    done
+
+COPY --from=app-chat /opt/s42/apps/chat /opt/s42/apps/chat
+COPY --from=app-collab /opt/s42/apps/collab /opt/s42/apps/collab
+COPY --from=app-cubby /opt/s42/apps/cubby /opt/s42/apps/cubby
+COPY --from=app-contacts /opt/s42/apps/contacts /opt/s42/apps/contacts
+COPY --from=app-calendar /opt/s42/apps/calendar /opt/s42/apps/calendar
+COPY --from=hub /opt/s42/hub /opt/s42/hub
+
+COPY scripts/s42 /usr/local/bin/s42
+
+ENV NODE_ENV=production
+EXPOSE 80 443
+VOLUME /data
+
+ENTRYPOINT [ "/usr/bin/tini", "--" ]
+CMD [ "node", "/opt/s42/hub/src/supervisor.js" ]
