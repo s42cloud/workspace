@@ -5,6 +5,7 @@ import { useNotify, Button, ProgressBar, SettingsItem } from '@cloudron/pankow';
 import Section from '../components/Section.vue';
 import EditableField from '../components/EditableField.vue';
 import DomainSetup from '../components/DomainSetup.vue';
+import DnsRecords from '../components/DnsRecords.vue';
 import { get, post } from '../api.js';
 
 const { notify } = useNotify();
@@ -15,6 +16,16 @@ const busy = ref(true);
 const settings = ref({});
 const saving = ref({ name: false, acmeEmail: false });
 const changingDomain = ref(false);
+const dnsBusy = ref(false);
+const dns = ref(null);
+
+async function onCheckDns() {
+  dnsBusy.value = true;
+  const result = await post('/api/admin/settings/dns_check', { domain: settings.value.domain });
+  dnsBusy.value = false;
+  if (!result.ok) return notify({ type: 'danger', text: result.message || 'Could not check DNS' });
+  dns.value = result.body;
+}
 
 async function refresh() {
   const result = await get('/api/admin/settings');
@@ -72,7 +83,12 @@ onMounted(async function () {
         <div v-for="cert in settings.certificates" :key="cert.host" class="certificate">
           <span :class="cert.valid ? 'text-success' : 'text-danger'">{{ cert.valid ? 'Valid' : 'Pending' }}</span>
           <span>{{ cert.host }}</span>
-          <span class="text-muted">{{ cert.valid ? `until ${cert.validTo}` : cert.error }}</span>
+          <span class="text-muted">{{ cert.valid ? `until ${cert.validTo}` : 'not issued yet' }}</span>
+        </div>
+        <div v-if="settings.certificates.some(c => !c.valid)" class="dns-check">
+          <p class="text-muted">A pending certificate usually means its name does not point to this server yet.</p>
+          <Button tool outline secondary :loading="dnsBusy" :disabled="dnsBusy" @click="onCheckDns">Check DNS</Button>
+          <DnsRecords v-if="dns" :dns="dns" />
         </div>
       </template>
     </Section>
@@ -85,6 +101,10 @@ onMounted(async function () {
   gap: 12px;
   font-size: 14px;
   margin-bottom: 4px;
+}
+
+.dns-check {
+  margin-top: 16px;
 }
 
 .text-success {

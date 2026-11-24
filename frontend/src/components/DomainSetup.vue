@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue';
 import { Button, FormGroup, TextInput } from '@cloudron/pankow';
+import DnsRecords from './DnsRecords.vue';
 import { get, post } from '../api.js';
 
 // Asks for the domain, shows the DNS record to create, checks it and applies the domain. Then it waits until the
@@ -21,7 +22,7 @@ let timer = null;
 const serverIp = window.location.hostname;
 const serverIsIp = /^\d+\.\d+\.\d+\.\d+$/.test(serverIp);
 const normalized = computed(() => domain.value.trim().toLowerCase().replace(/\.$/, ''));
-const dnsOk = computed(() => dns.value && dns.value.hub.ok && dns.value.wildcard.ok);
+const dnsOk = computed(() => !!dns.value?.ok);
 
 async function onCheck() {
   checking.value = true;
@@ -89,8 +90,7 @@ onUnmounted(() => clearTimeout(timer));
       <div v-if="errorMessage" class="error-label">{{ errorMessage }}</div>
 
       <div v-if="dns" class="dns-result">
-        <div :class="dns.hub.ok ? 'text-success' : 'text-danger'">{{ dns.hub.name }}: {{ dns.hub.addresses.join(', ') || 'no A record' }}</div>
-        <div :class="dns.wildcard.ok ? 'text-success' : 'text-danger'">{{ dns.wildcard.name }}: {{ dns.wildcard.addresses.join(', ') || 'no A record' }}</div>
+        <DnsRecords :dns="dns" />
         <div v-if="!dnsOk" class="text-muted">DNS changes can take a while. Check again, or continue anyway if you know the records are right.</div>
       </div>
 

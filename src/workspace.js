@@ -1,3 +1,4 @@
+import apps from './apps.js';
 import BoxError from './boxerror.js';
 import constants from './constants.js';
 import crypto from 'node:crypto';
@@ -33,7 +34,9 @@ async function getSetupStep() {
     return 'done';
 }
 
-// the A records of hub.<domain> and of a random name below the domain, which only resolves with the wildcard record
+// the A records of hub.<domain>, of every enabled app and of a random name below the domain, which only resolves with
+// the wildcard record. An own record of a name overrides the wildcard, so each name has to point to the same server.
+// The reference is the IP the browser used, else what the wildcard resolves to.
 async function checkDns(domain, expectedIp) {
     const error = validateDomain(domain);
     if (error) throw error;
@@ -47,16 +50,25 @@ async function checkDns(domain, expectedIp) {
         }
     }
 
-    const hubName = `${constants.HUB_SUBDOMAIN}.${domain}`;
     const wildcardName = `s42-check-${crypto.randomBytes(4).toString('hex')}.${domain}`;
-
-    const [ hubIps, wildcardIps ] = await Promise.all([ resolve(hubName), resolve(wildcardName) ]);
+    const wildcardIps = await resolve(wildcardName);
     const ip = net.isIPv4(expectedIp || '') ? expectedIp : null;
+    const reference = ip ? [ ip ] : wildcardIps;
+
+    function result(name, addresses) {
+        return { name, addresses, ok: addresses.length > 0 && addresses.every(a => reference.includes(a)) };
+    }
+
+    const names = [ `${constants.HUB_SUBDOMAIN}.${domain}`, ...(await apps.list()).filter(app => app.enabled).map(app => `${app.subdomain}.${domain}`) ];
+    const records = await Promise.all(names.map(async name => result(name, await resolve(name))));
+    const wildcard = result(`*.${domain}`, wildcardIps);
 
     return {
         expectedIp: ip,
-        hub: { name: hubName, addresses: hubIps, ok: hubIps.length > 0 && (!ip || hubIps.includes(ip)) },
-        wildcard: { name: `*.${domain}`, addresses: wildcardIps, ok: wildcardIps.length > 0 && (!ip || wildcardIps.includes(ip)) },
+        wildcard,
+        hub: records[0],
+        records,
+        ok: wildcard.ok && records.every(r => r.ok),
     };
 }
 

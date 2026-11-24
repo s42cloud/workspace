@@ -1,6 +1,7 @@
 import apps from '../apps.js';
 import AuditSource from '../auditsource.js';
 import express from 'express';
+import dashboard from '../dashboard.js';
 import groups from '../groups.js';
 import profile from './profile.js';
 import runtime from '../runtime.js';
@@ -175,7 +176,9 @@ function create() {
 
     router.post('/settings/dns_check', handler(async function (req, res) {
         if (typeof req.body?.domain !== 'string') throw new HttpError(400, 'domain must be a string');
-        res.json(await workspace.checkDns(req.body.domain.trim().toLowerCase(), req.hostname));
+        const { fqdn } = await dashboard.getLocation();
+        // behind hub.<domain> the browser used a name, not the server ip
+        res.json(await workspace.checkDns(req.body.domain.trim().toLowerCase(), req.hostname === fqdn ? null : req.hostname));
     }));
 
     router.post('/settings/domain', handler(async function (req, res) {
