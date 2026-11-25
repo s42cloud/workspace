@@ -65,7 +65,7 @@ Each app's own Dockerfile stays the source of its system dependencies: `scripts/
 `apt-get install` packages of every app (installed in the final image) and the `ARG` defaults, which give the versions
 of the craft editors (gridcraft, wordcraft, deckcraft) that `scripts/build-app.sh` downloads into cubby's frontend.
 Other steps of an app Dockerfile (custom RUN commands) are not picked up and need a case in `build-app.sh`.
-`TEGEL_REF` (default `main`) replaces the npm tegel in the apps until a release has `APP_DATA_DIR`.
+The apps need `@cloudron/tegel` 2.7.1 or later, which reads `APP_DATA_DIR`.
 
 To test the domain mode on one machine, run with `-e S42_TLS=internal` and the domain `s42.localhost`: caddy issues the
 certificates from its own CA, which the processes in the container trust (`/run/s42/local-ca.crt`). `*.localhost`

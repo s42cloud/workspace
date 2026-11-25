@@ -1,10 +1,9 @@
 #!/bin/bash
 
 # Builds one app of the catalog (src/catalog.js) into /opt/s42/apps/<id>. Used by the Dockerfile.
-#   build-app.sh <id> <git ref> [tegel git ref]
+#   build-app.sh <id> <git ref>
 # The source is apps-local/<id>.tar.gz from the build context if it exists (scripts/pack-local.sh),
 # otherwise the GitLab archive of <ref>, which can be a branch or a tag.
-# A non-empty tegel ref replaces the @cloudron/tegel the app installed from npm with that ref (until a release has it).
 # The app's own Dockerfile stays the source of its system packages (written to .s42-packages for the final image) and of
 # the versions of what it downloads (the craft editors of cubby).
 
@@ -12,7 +11,6 @@ set -eu
 
 readonly id="$1"
 readonly ref="$2"
-readonly tegel_ref="${3:-}"
 readonly gitlab="${GITLAB_ORIGIN:-https://git.cloudron.io}"
 readonly dest="/opt/s42/apps/${id}"
 
@@ -84,14 +82,6 @@ case "${id}" in
         exit 1
         ;;
 esac
-
-if [[ -n "${tegel_ref}" && -d node_modules/@cloudron/tegel ]]; then
-    echo "==> Replacing @cloudron/tegel with ${tegel_ref}"
-    if [[ -f /build/local/tegel.tar.gz ]]; then cp /build/local/tegel.tar.gz /tmp/tegel.tar.gz; else fetch utils/tegel "${tegel_ref}" /tmp/tegel.tar.gz; fi
-    mkdir -p /tmp/tegel && tar -xzf /tmp/tegel.tar.gz -C /tmp/tegel --strip-components=1
-    rm -rf node_modules/@cloudron/tegel/src && cp -r /tmp/tegel/index.js /tmp/tegel/src node_modules/@cloudron/tegel/
-    rm -rf /tmp/tegel /tmp/tegel.tar.gz
-fi
 
 rm -rf .git test tests screenshots
 echo "==> Built ${id}"

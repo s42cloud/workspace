@@ -1,8 +1,8 @@
 #!/bin/bash
 
-# Packs the working trees of the sibling app checkouts (and ../../utils/tegel) into apps-local/, so that
+# Packs the working trees of the sibling app checkouts into apps-local/, so that
 # docker build uses them instead of downloading from GitLab. Top level dot files and dirs (local dev data) are left out. Remove apps-local/*.tar.gz to build from GitLab again.
-#   scripts/pack-local.sh [app ...]    default: all apps and tegel
+#   scripts/pack-local.sh [app ...]    default: all apps
 
 set -eu
 
@@ -19,8 +19,8 @@ pack() { # <name> <dir>
 }
 
 targets=("$@")
-[[ ${#targets[@]} -eq 0 ]] && targets=(chat collab cubby contacts calendar assistant tegel)
+[[ ${#targets[@]} -eq 0 ]] && targets=(chat collab cubby contacts calendar assistant)
 
 for target in "${targets[@]}"; do
-    if [[ "${target}" == "tegel" ]]; then pack tegel "$(cd "${s42_dir}/../utils/tegel" && pwd)"; else pack "${target}" "${s42_dir}/${target}"; fi
+    pack "${target}" "${s42_dir}/${target}"
 done

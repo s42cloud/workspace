@@ -8,8 +8,6 @@
 
 ARG NODE_BASE=cloudron/node-base:24-20261021@sha256:7435d8aca138ce01cfca4cd7ec05683223b8f5d7198c9abdaaefa1b6ba14b4c6
 ARG CADDY_IMAGE=caddy:2
-# until a tegel release has APP_DATA_DIR, the apps get tegel from this ref. set to "" to use the npm release
-ARG TEGEL_REF=main
 
 FROM ${NODE_BASE} AS builder
 COPY scripts/build-app.sh scripts/dockerfile.mjs /build/
@@ -17,33 +15,27 @@ COPY apps-local/ /build/local/
 
 FROM builder AS app-chat
 ARG CHAT_REF=main
-ARG TEGEL_REF
-RUN /build/build-app.sh chat "${CHAT_REF}" "${TEGEL_REF}"
+RUN /build/build-app.sh chat "${CHAT_REF}"
 
 FROM builder AS app-collab
 ARG COLLAB_REF=main
-ARG TEGEL_REF
-RUN /build/build-app.sh collab "${COLLAB_REF}" "${TEGEL_REF}"
+RUN /build/build-app.sh collab "${COLLAB_REF}"
 
 FROM builder AS app-cubby
 ARG CUBBY_REF=main
-ARG TEGEL_REF
-RUN /build/build-app.sh cubby "${CUBBY_REF}" "${TEGEL_REF}"
+RUN /build/build-app.sh cubby "${CUBBY_REF}"
 
 FROM builder AS app-contacts
 ARG CONTACTS_REF=main
-ARG TEGEL_REF
-RUN /build/build-app.sh contacts "${CONTACTS_REF}" "${TEGEL_REF}"
+RUN /build/build-app.sh contacts "${CONTACTS_REF}"
 
 FROM builder AS app-calendar
 ARG CALENDAR_REF=main
-ARG TEGEL_REF
-RUN /build/build-app.sh calendar "${CALENDAR_REF}" "${TEGEL_REF}"
+RUN /build/build-app.sh calendar "${CALENDAR_REF}"
 
 FROM builder AS app-assistant
 ARG ASSISTANT_REF=master
-ARG TEGEL_REF
-RUN /build/build-app.sh assistant "${ASSISTANT_REF}" "${TEGEL_REF}"
+RUN /build/build-app.sh assistant "${ASSISTANT_REF}"
 
 FROM ${NODE_BASE} AS hub
 WORKDIR /opt/s42/hub
