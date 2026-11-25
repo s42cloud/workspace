@@ -35,7 +35,7 @@ function validate(name, identifiers) {
 }
 
 async function get(id) {
-    return postProcess(database.get('SELECT * FROM appTokens WHERE id = ?', id));
+    return postProcess(await database.get('SELECT * FROM appTokens WHERE id = ?', id));
 }
 
 // returns { id, token }. the token is only known at this point, the database keeps its hash
@@ -48,8 +48,8 @@ async function add(userId, identifiers, name, expirationTime) {
     const hashedTokens = crypto.createHash('sha256').update(token).digest('base64');
 
     try {
-        database.run('INSERT INTO appTokens (id, name, targetUserId, ownerId, identifiers, hashedTokens, expirationTime) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            id, name, userId, userId, JSON.stringify(identifiers), hashedTokens, expirationTime ? new Date(expirationTime).toISOString() : null);
+        await database.run('INSERT INTO appTokens (id, name, targetUserId, ownerId, identifiers, hashedTokens, expirationTime) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            id, name, userId, userId, JSON.stringify(identifiers), hashedTokens, expirationTime ? new Date(expirationTime) : null);
     } catch (insertError) {
         if (database.isUniqueError(insertError)) throw new BoxError(BoxError.ALREADY_EXISTS, 'name already exists');
         throw insertError;
@@ -59,21 +59,21 @@ async function add(userId, identifiers, name, expirationTime) {
 }
 
 async function list(targetUserId) {
-    return database.all('SELECT * FROM appTokens WHERE targetUserId = ? ORDER BY name', targetUserId).map(postProcess);
+    return (await database.all('SELECT * FROM appTokens WHERE targetUserId = ? ORDER BY name', targetUserId)).map(postProcess);
 }
 
 async function findByHashedToken(secret) {
     const hashedTokens = crypto.createHash('sha256').update(secret).digest('base64');
-    return database.all('SELECT * FROM appTokens WHERE hashedTokens = ?', hashedTokens).map(postProcess);
+    return (await database.all('SELECT * FROM appTokens WHERE hashedTokens = ?', hashedTokens)).map(postProcess);
 }
 
 async function del(id) {
-    const result = database.run('DELETE FROM appTokens WHERE id = ?', id);
+    const result = await database.run('DELETE FROM appTokens WHERE id = ?', id);
     if (result.changes !== 1) throw new BoxError(BoxError.NOT_FOUND, 'token not found');
 }
 
 async function updateLastUsedTime(id) {
-    database.run('UPDATE appTokens SET lastUsedTime = ? WHERE id = ?', new Date().toISOString(), id);
+    await database.run('UPDATE appTokens SET lastUsedTime = ? WHERE id = ?', new Date(), id);
 }
 
 export default {

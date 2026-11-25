@@ -45,15 +45,6 @@ const CRYPTO_DIGEST = 'sha1'; // same as the box, so password hashes stay portab
 
 const pbkdf2Async = util.promisify(crypto.pbkdf2);
 
-// [error, result] of a synchronous call. safe() returns only the result for functions
-function trySync(fn) {
-    try {
-        return [ null, fn() ];
-    } catch (error) {
-        return [ error ];
-    }
-}
-
 function timingSafeEqualString(a, b) {
     const bufA = Buffer.from(String(a));
     const bufB = Buffer.from(String(b));
@@ -158,7 +149,7 @@ async function add(email, data, auditSource) {
     const id = 'uid-' + crypto.randomUUID();
     const hashed = await hashPassword(data.password);
 
-    const [insertError] = trySync(() => database.run('INSERT INTO users (id, username, email, fallbackEmail, password, salt, displayName, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    const [insertError] = await safe(database.run('INSERT INTO users (id, username, email, fallbackEmail, password, salt, displayName, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         id, username, email, fallbackEmail, hashed.password, hashed.salt, displayName, role));
     if (insertError && database.isUniqueError(insertError)) {
         if (insertError.message.includes('users.email')) throw new BoxError(BoxError.ALREADY_EXISTS, 'email already exists');
@@ -175,7 +166,7 @@ async function add(email, data, auditSource) {
 }
 
 async function isActivated() {
-    return database.get('SELECT COUNT(*) AS total FROM users').total !== 0;
+    return (await database.get('SELECT COUNT(*) AS total FROM users')).total !== 0;
 }
 
 async function createOwner(email, username, password, displayName, auditSource) {
@@ -185,25 +176,25 @@ async function createOwner(email, username, password, displayName, auditSource) 
     return await add(email, { username, password, displayName, role: ROLE_SUPERADMIN }, auditSource);
 }
 
-function selectWhere(where, ...args) {
-    return database.all(`SELECT ${SELECT_FIELDS}, GROUP_CONCAT(groupMembers.groupId) AS groupIds FROM users
-        LEFT OUTER JOIN groupMembers ON users.id = groupMembers.userId ${where} GROUP BY users.id ORDER BY users.username`, ...args).map(postProcess);
+async function selectWhere(where, ...args) {
+    return (await database.all(`SELECT ${SELECT_FIELDS}, GROUP_CONCAT(groupMembers.groupId) AS groupIds FROM users
+        LEFT OUTER JOIN groupMembers ON users.id = groupMembers.userId ${where} GROUP BY users.id ORDER BY users.username`, ...args)).map(postProcess);
 }
 
 async function list() {
-    return selectWhere('');
+    return await selectWhere('');
 }
 
 async function get(id) {
-    return selectWhere('WHERE users.id = ?', id)[0] || null;
+    return (await selectWhere('WHERE users.id = ?', id))[0] || null;
 }
 
 async function getByUsername(username) {
-    return selectWhere('WHERE users.username = ?', username)[0] || null;
+    return (await selectWhere('WHERE users.username = ?', username))[0] || null;
 }
 
 async function getByEmail(email) {
-    return selectWhere('WHERE users.email = ?', email)[0] || null;
+    return (await selectWhere('WHERE users.email = ?', email))[0] || null;
 }
 
 async function update(user, data, auditSource) {
@@ -240,7 +231,7 @@ async function update(user, data, auditSource) {
     }
     if (columns.length === 0) return;
 
-    const [updateError, result] = trySync(() => database.run(`UPDATE users SET ${columns.join(', ')} WHERE id = ?`, ...args, user.id));
+    const [updateError, result] = await safe(database.run(`UPDATE users SET ${columns.join(', ')} WHERE id = ?`, ...args, user.id));
     if (updateError && database.isUniqueError(updateError)) {
         if (updateError.message.includes('users.email')) throw new BoxError(BoxError.ALREADY_EXISTS, 'email already exists');
         throw new BoxError(BoxError.ALREADY_EXISTS, 'username already exists');
@@ -257,7 +248,7 @@ async function update(user, data, auditSource) {
 async function del(user, auditSource) {
     assert.strictEqual(typeof user, 'object');
 
-    const result = database.run('DELETE FROM users WHERE id = ?', user.id);
+    const result = await database.run('DELETE FROM users WHERE id = ?', user.id);
     if (result.changes !== 1) throw new BoxError(BoxError.NOT_FOUND, 'User not found');
 
     if (user.username) await oidcServer.revokeByUsername(user.username);
@@ -419,7 +410,7 @@ async function disableTotp(user, auditSource) {
 
 // { buffer, contentType } or null
 async function getAvatar(user) {
-    const row = database.get('SELECT avatar, avatarType FROM users WHERE id = ?', user.id);
+    const row = await database.get('SELECT avatar, avatarType FROM users WHERE id = ?', user.id);
     if (!row) throw new BoxError(BoxError.NOT_FOUND, 'User not found');
     if (!row.avatar) return null;
     return { buffer: Buffer.from(row.avatar), contentType: row.avatarType || 'image/png' };
@@ -427,7 +418,7 @@ async function getAvatar(user) {
 
 async function setAvatar(user, avatar, contentType = 'image/png') {
     assert(Buffer.isBuffer(avatar) || avatar === null);
-    database.run('UPDATE users SET avatar = ?, avatarType = ? WHERE id = ?', avatar, avatar ? contentType : null, user.id);
+    await database.run('UPDATE users SET avatar = ?, avatarType = ? WHERE id = ?', avatar, avatar ? contentType : null, user.id);
 }
 
 function parseDisplayName(displayName) {

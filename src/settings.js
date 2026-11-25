@@ -15,16 +15,16 @@ const DEFAULTS = {
 };
 
 async function get(name) {
-    const row = database.get('SELECT value FROM settings WHERE name = ?', name);
+    const row = await database.get('SELECT value FROM settings WHERE name = ?', name);
     return row ? row.value : (DEFAULTS[name] ?? null);
 }
 
 async function set(name, value) {
     if (value === null) {
-        database.run('DELETE FROM settings WHERE name = ?', name);
+        await database.run('DELETE FROM settings WHERE name = ?', name);
         return;
     }
-    database.run('INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value', name, String(value));
+    await database.run('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', name, String(value));
 }
 
 async function getJson(name) {

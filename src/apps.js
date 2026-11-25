@@ -33,27 +33,27 @@ function toApp(entry, row, domain) {
 }
 
 // makes sure every catalog app has a row. new apps start enabled
-function ensureRows() {
+async function ensureRows() {
     for (const entry of catalog.list()) {
-        database.run('INSERT OR IGNORE INTO apps (id, enabled, scimToken) VALUES (?, 1, ?)', entry.id, crypto.randomBytes(32).toString('hex'));
+        await database.run('INSERT IGNORE INTO apps (id, enabled, scimToken) VALUES (?, 1, ?)', entry.id, crypto.randomBytes(32).toString('hex'));
     }
 }
 
-function rows() {
-    ensureRows();
-    return new Map(database.all('SELECT * FROM apps').map(row => [ row.id, row ]));
+async function rows() {
+    await ensureRows();
+    return new Map((await database.all('SELECT * FROM apps')).map(row => [ row.id, row ]));
 }
 
 async function list() {
     const domain = await dashboard.getDomain();
-    const appRows = rows();
+    const appRows = await rows();
     return catalog.list().map(entry => toApp(entry, appRows.get(entry.id), domain));
 }
 
 async function get(id) {
     const entry = catalog.get(id);
     if (!entry) return null;
-    return toApp(entry, rows().get(id), await dashboard.getDomain());
+    return toApp(entry, (await rows()).get(id), await dashboard.getDomain());
 }
 
 async function getByFqdn(fqdn) {
@@ -61,8 +61,8 @@ async function getByFqdn(fqdn) {
 }
 
 async function setEnabled(id, enabled) {
-    ensureRows();
-    database.run('UPDATE apps SET enabled = ? WHERE id = ?', enabled ? 1 : 0, id);
+    await ensureRows();
+    await database.run('UPDATE apps SET enabled = ? WHERE id = ?', enabled ? 1 : 0, id);
 }
 
 function canAccess(app, user) {
@@ -93,11 +93,11 @@ async function setEnv(id, env) {
 }
 
 async function getScimToken(id) {
-    return rows().get(id)?.scimToken || '';
+    return (await rows()).get(id)?.scimToken || '';
 }
 
 async function getIdByScimToken(token) {
-    for (const [ id, row ] of rows()) {
+    for (const [ id, row ] of await rows()) {
         const a = Buffer.from(row.scimToken), b = Buffer.from(token);
         if (a.length === b.length && crypto.timingSafeEqual(a, b)) return id;
     }

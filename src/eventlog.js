@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import database from './database.js';
 
 const ACTION_USER_LOGIN = 'user.login';
@@ -8,12 +9,12 @@ function loginAction(user) {
 }
 
 async function add(action, source, data) {
-    database.run('INSERT INTO eventlog (action, sourceJson, dataJson) VALUES (?, ?, ?)', action, JSON.stringify(source || {}), JSON.stringify(data || {}));
+    await database.run('INSERT INTO eventlog (id, action, sourceJson, dataJson) VALUES (?, ?, ?, ?)', crypto.randomUUID(), action, JSON.stringify(source || {}), JSON.stringify(data || {}));
 }
 
 async function list({ limit = 100 } = {}) {
-    return database.all('SELECT * FROM eventlog ORDER BY id DESC LIMIT ?', limit).map(function (row) {
-        return { id: row.id, action: row.action, source: JSON.parse(row.sourceJson), data: JSON.parse(row.dataJson), creationTime: row.creationTime };
+    return (await database.all('SELECT * FROM eventlog ORDER BY creationTime DESC LIMIT ?', limit)).map(function (row) {
+        return { id: row.id, action: row.action, source: JSON.parse(row.sourceJson || '{}'), data: JSON.parse(row.dataJson || '{}'), creationTime: row.creationTime };
     });
 }
 

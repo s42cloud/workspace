@@ -8,7 +8,8 @@ Sibling s42 apps live in `../`. Shared Vue UI is `@cloudron/pankow` (source: `..
 `@cloudron/tegel` (source: `../../utils/tegel`) and expect the Cloudron addon env (oidc, scim, app bridge). The OpenID
 provider and the SCIM server are ported from `../../platform/box/src` (`oidc/`, `oidcserver.js`, `scimserver.js`).
 Keep `src/oidc/` close to the box copy, so fixes can be carried over. The box modules it imports (`users.js`,
-`apps.js`, `oidcclients.js`, `settings.js`, ...) are SQLite versions here with the same function names.
+`apps.js`, `oidcclients.js`, `settings.js`, ...) are smaller versions here with the same function names. The tables
+are the box tables in the MySQL database `box` (`src/database.js` creates them), so the mail-addon can read them.
 
 ## Architecture
 
@@ -18,7 +19,7 @@ Processes in the container (`src/supervisor.js` starts them, tini is PID 1):
 |---|---|---|---|
 | supervisor | root | unix socket `/run/s42/supervisor.sock` | writes `/etc/hosts`, loads the caddy config, (re)starts the apps, keeps logs in `/data/logs` |
 | caddy | s42-caddy | 80, 443 (published) | vhosts, Let's Encrypt certificates (HTTP-01) |
-| hub (`src/server.js`) | s42-hub | 3000 hub, 3001 OpenID, 3002 SCIM, 3100+ app bridges | owns all state in `/data/hub/hub.db` (SQLite) |
+| hub (`src/server.js`) | s42-hub | 3000 hub, 3001 OpenID, 3002 SCIM, 3100+ app bridges | owns all state, in MySQL (`S42_MYSQL_HOST`, `S42_MYSQL_PORT`, `S42_MYSQL_PASSWORD`) |
 | apps | s42-<id> | 4001-4007 | `/data/apps/<id>` as `APP_DATA_DIR`, code in `/opt/s42/apps/<id>` |
 
 The hub owns the configuration and sends it to the supervisor (`src/runtime.js`, `PUT /config`) at startup and when the
@@ -44,9 +45,10 @@ the Apps page; they are stored in the hub and the platform env wins over them. A
 ## Develop
 
 ```bash
+docker run -d --name s42-dev-mysql -e MYSQL_ROOT_PASSWORD=password -p 127.0.0.1:13306:3306 mysql:8.0
 npm install
 cd frontend && npm install && npm run build && cd ..
-S42_DATA_DIR=./.data node src/server.js
+S42_DATA_DIR=./.data S42_MYSQL_PORT=13306 node src/server.js
 ```
 
 This runs the hub without supervisor, caddy or apps (`runtime.apply()` logs "development mode"). Frontend hot reload:

@@ -293,7 +293,7 @@ async function cleanup() {
 }
 
 async function start() {
-    database.open();
+    await database.initialize();
 
     await oidcServer.start();
     await scimServer.start();

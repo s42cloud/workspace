@@ -26,9 +26,9 @@ async function main() {
         break;
     }
     case 'reset-domain': {
-        database.open();
+        await database.initialize();
         await settings.set(settings.DOMAIN_KEY, null);
-        database.close();
+        await database.uninitialize();
         await supervisor.restartProcess('hub'); // the hub sends the config without domain when it starts
         console.log('Domain removed. The hub is on http://<server ip> again, the apps are stopped.');
         break;

@@ -15,29 +15,29 @@ async function add({ clientId, userId, expirationTime, accessToken = null, oidcC
     const id = 'lt-' + crypto.randomUUID();
     const token = accessToken || crypto.randomBytes(32).toString('base64url');
 
-    database.run('INSERT INTO loginTokens (id, accessToken, userId, clientId, oidcContextJson, expirationTime) VALUES (?, ?, ?, ?, ?, ?)',
-        id, token, userId, clientId, JSON.stringify(oidcContext), new Date(expirationTime).toISOString());
+    await database.run('INSERT INTO loginTokens (id, accessToken, userId, clientId, oidcContextJson, expirationTime) VALUES (?, ?, ?, ?, ?, ?)',
+        id, token, userId, clientId, JSON.stringify(oidcContext), new Date(expirationTime));
 
     return { id, accessToken: token };
 }
 
 async function getByAccessToken(accessToken) {
-    const token = postProcess(database.get('SELECT * FROM loginTokens WHERE accessToken = ?', accessToken));
+    const token = postProcess(await database.get('SELECT * FROM loginTokens WHERE accessToken = ?', accessToken));
     if (!token) return null;
     if (new Date(token.expirationTime) < new Date()) return null;
     return token;
 }
 
 async function delByAccessToken(accessToken) {
-    database.run('DELETE FROM loginTokens WHERE accessToken = ?', accessToken);
+    await database.run('DELETE FROM loginTokens WHERE accessToken = ?', accessToken);
 }
 
 async function delByOidcGrantId(grantId) {
-    database.run('DELETE FROM loginTokens WHERE json_extract(oidcContextJson, \'$.grantId\') = ?', grantId);
+    await database.run('DELETE FROM loginTokens WHERE JSON_UNQUOTE(JSON_EXTRACT(oidcContextJson, \'$.grantId\')) = ?', grantId);
 }
 
 async function delByUserId(userId) {
-    database.run('DELETE FROM loginTokens WHERE userId = ?', userId);
+    await database.run('DELETE FROM loginTokens WHERE userId = ?', userId);
 }
 
 export default {

@@ -36,19 +36,19 @@ function postProcess(passkey) {
 async function listByUserId(userId) {
     assert.strictEqual(typeof userId, 'string');
 
-    return database.all(`SELECT ${PASSKEY_FIELDS} FROM passkeys WHERE userId = ? ORDER BY creationTime`, userId).map(postProcess);
+    return (await database.all(`SELECT ${PASSKEY_FIELDS} FROM passkeys WHERE userId = ? ORDER BY creationTime`, userId)).map(postProcess);
 }
 
 async function get(id) {
     assert.strictEqual(typeof id, 'string');
 
-    return postProcess(database.get(`SELECT ${PASSKEY_FIELDS} FROM passkeys WHERE id = ?`, id));
+    return postProcess(await database.get(`SELECT ${PASSKEY_FIELDS} FROM passkeys WHERE id = ?`, id));
 }
 
 async function getByCredentialId(credentialId) {
     assert.strictEqual(typeof credentialId, 'string');
 
-    return postProcess(database.get(`SELECT ${PASSKEY_FIELDS} FROM passkeys WHERE credentialId = ?`, credentialId));
+    return postProcess(await database.get(`SELECT ${PASSKEY_FIELDS} FROM passkeys WHERE credentialId = ?`, credentialId));
 }
 
 async function add(userId, credentialId, publicKey, counter, transports, name) {
@@ -62,7 +62,7 @@ async function add(userId, credentialId, publicKey, counter, transports, name) {
     const id = 'pk-' + crypto.randomUUID();
 
     try {
-        database.run('INSERT INTO passkeys (id, userId, credentialId, publicKey, counter, transports, name) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        await database.run('INSERT INTO passkeys (id, userId, credentialId, publicKey, counter, transports, name) VALUES (?, ?, ?, ?, ?, ?, ?)',
             id, userId, credentialId, publicKey, counter, JSON.stringify(transports), name);
     } catch (error) {
         if (database.isUniqueError(error)) throw new BoxError(BoxError.ALREADY_EXISTS, 'Passkey already registered');
@@ -76,7 +76,7 @@ async function add(userId, credentialId, publicKey, counter, transports, name) {
 async function del(id) {
     assert.strictEqual(typeof id, 'string');
 
-    const result = database.run('DELETE FROM passkeys WHERE id = ?', id);
+    const result = await database.run('DELETE FROM passkeys WHERE id = ?', id);
     if (result.changes !== 1) throw new BoxError(BoxError.NOT_FOUND, 'Passkey not found');
 }
 
@@ -85,11 +85,11 @@ async function updateCounter(id, counter) {
     assert.strictEqual(typeof id, 'string');
     assert.strictEqual(typeof counter, 'number');
 
-    database.run('UPDATE passkeys SET counter = ?, lastUsedTime = ? WHERE id = ?', counter, new Date().toISOString(), id);
+    await database.run('UPDATE passkeys SET counter = ?, lastUsedTime = ? WHERE id = ?', counter, new Date(), id);
 }
 
 async function delAll() {
-    database.run('DELETE FROM passkeys');
+    await database.run('DELETE FROM passkeys');
 }
 
 function storeChallenge(userId, challenge) {

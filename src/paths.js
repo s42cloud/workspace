@@ -18,7 +18,6 @@ function uiFile(name) {
 export default {
     DATA_ROOT,
     HUB_DATA_DIR,
-    DATABASE_FILE: path.join(HUB_DATA_DIR, 'hub.db'),
     OIDC_STORE_DIR: path.join(HUB_DATA_DIR, 'oidc'),
     SESSIONS_DIR: path.join(HUB_DATA_DIR, 'sessions'),
     APPS_DATA_DIR: path.join(DATA_ROOT, 'apps'),

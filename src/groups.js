@@ -30,7 +30,7 @@ async function add({ name }, auditSource) {
 
     const id = 'gid-' + crypto.randomUUID();
     try {
-        database.run('INSERT INTO userGroups (id, name) VALUES (?, ?)', id, name);
+        await database.run('INSERT INTO userGroups (id, name) VALUES (?, ?)', id, name);
     } catch (insertError) {
         if (database.isUniqueError(insertError)) throw new BoxError(BoxError.ALREADY_EXISTS, 'group already exists');
         throw insertError;
@@ -46,7 +46,7 @@ async function update(group, { name }, auditSource) {
     if (error) throw error;
 
     try {
-        database.run('UPDATE userGroups SET name = ? WHERE id = ?', name, group.id);
+        await database.run('UPDATE userGroups SET name = ? WHERE id = ?', name, group.id);
     } catch (updateError) {
         if (database.isUniqueError(updateError)) throw new BoxError(BoxError.ALREADY_EXISTS, 'group already exists');
         throw updateError;
@@ -55,7 +55,7 @@ async function update(group, { name }, auditSource) {
 }
 
 async function del(group, auditSource) {
-    const result = database.run('DELETE FROM userGroups WHERE id = ?', group.id);
+    const result = await database.run('DELETE FROM userGroups WHERE id = ?', group.id);
     if (result.changes !== 1) throw new BoxError(BoxError.NOT_FOUND, 'Group not found');
     await eventlog.add('group.remove', auditSource, { groupId: group.id, name: group.name });
 }
@@ -64,7 +64,7 @@ const WITH_MEMBERS = `SELECT userGroups.*, GROUP_CONCAT(groupMembers.userId) AS 
     LEFT OUTER JOIN groupMembers ON userGroups.id = groupMembers.groupId`;
 
 async function get(id) {
-    return postProcess(database.get(`${WITH_MEMBERS} WHERE userGroups.id = ? GROUP BY userGroups.id`, id));
+    return postProcess(await database.get(`${WITH_MEMBERS} WHERE userGroups.id = ? GROUP BY userGroups.id`, id));
 }
 
 async function getWithMembers(id) {
@@ -72,23 +72,23 @@ async function getWithMembers(id) {
 }
 
 async function list() {
-    return database.all('SELECT * FROM userGroups ORDER BY name').map(postProcess);
+    return (await database.all('SELECT * FROM userGroups ORDER BY name')).map(postProcess);
 }
 
 async function listWithMembers() {
-    return database.all(`${WITH_MEMBERS} GROUP BY userGroups.id ORDER BY userGroups.name`).map(postProcess);
+    return (await database.all(`${WITH_MEMBERS} GROUP BY userGroups.id ORDER BY userGroups.name`)).map(postProcess);
 }
 
 async function getMemberIds(groupId) {
-    return database.all('SELECT userId FROM groupMembers WHERE groupId = ?', groupId).map(r => r.userId);
+    return (await database.all('SELECT userId FROM groupMembers WHERE groupId = ?', groupId)).map(r => r.userId);
 }
 
 async function setMembers(group, userIds, auditSource) {
     assert(Array.isArray(userIds));
 
-    database.transaction(function () {
-        database.run('DELETE FROM groupMembers WHERE groupId = ?', group.id);
-        for (const userId of new Set(userIds)) database.run('INSERT INTO groupMembers (groupId, userId) VALUES (?, ?)', group.id, userId);
+    await database.transaction(async function (query) {
+        await query('DELETE FROM groupMembers WHERE groupId = ?', group.id);
+        for (const userId of new Set(userIds)) await query('INSERT INTO groupMembers (groupId, userId) VALUES (?, ?)', group.id, userId);
     });
     await eventlog.add('group.members', auditSource, { groupId: group.id, userIds });
 }
@@ -97,9 +97,9 @@ async function setMembers(group, userIds, auditSource) {
 async function setMembership(user, groupIds, auditSource) {
     assert(Array.isArray(groupIds));
 
-    database.transaction(function () {
-        database.run('DELETE FROM groupMembers WHERE userId = ?', user.id);
-        for (const groupId of new Set(groupIds)) database.run('INSERT INTO groupMembers (groupId, userId) VALUES (?, ?)', groupId, user.id);
+    await database.transaction(async function (query) {
+        await query('DELETE FROM groupMembers WHERE userId = ?', user.id);
+        for (const groupId of new Set(groupIds)) await query('INSERT INTO groupMembers (groupId, userId) VALUES (?, ?)', groupId, user.id);
     });
     await eventlog.add('user.groups', auditSource, { userId: user.id, groupIds });
 }

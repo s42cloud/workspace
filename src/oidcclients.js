@@ -31,11 +31,11 @@ function postProcess(row) {
 }
 
 async function get(id) {
-    return postProcess(database.get('SELECT * FROM oidcClients WHERE id = ?', id));
+    return postProcess(await database.get('SELECT * FROM oidcClients WHERE id = ?', id));
 }
 
 async function list() {
-    return database.all('SELECT * FROM oidcClients ORDER BY name').map(postProcess);
+    return (await database.all('SELECT * FROM oidcClients ORDER BY name')).map(postProcess);
 }
 
 // creates or updates the client. a confidential client keeps its secret
@@ -43,16 +43,16 @@ async function upsert({ id, name, appId = '', loginRedirectUri, tokenEndpointAut
     const existing = await get(id);
     const secret = tokenEndpointAuthMethod === 'none' ? '' : (existing?.secret || crypto.randomBytes(64).toString('hex'));
 
-    database.run(`INSERT INTO oidcClients (id, secret, name, appId, loginRedirectUri, tokenEndpointAuthMethod, allowTokenExchange) VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET secret = excluded.secret, name = excluded.name, appId = excluded.appId, loginRedirectUri = excluded.loginRedirectUri,
-        tokenEndpointAuthMethod = excluded.tokenEndpointAuthMethod, allowTokenExchange = excluded.allowTokenExchange`,
+    await database.run(`INSERT INTO oidcClients (id, secret, name, appId, loginRedirectUri, tokenEndpointAuthMethod, allowTokenExchange) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE secret = VALUES(secret), name = VALUES(name), appId = VALUES(appId), loginRedirectUri = VALUES(loginRedirectUri),
+        tokenEndpointAuthMethod = VALUES(tokenEndpointAuthMethod), allowTokenExchange = VALUES(allowTokenExchange)`,
     id, secret, name, appId, loginRedirectUri, tokenEndpointAuthMethod, allowTokenExchange ? 1 : 0);
 
     return await get(id);
 }
 
 async function del(id) {
-    const result = database.run('DELETE FROM oidcClients WHERE id = ?', id);
+    const result = await database.run('DELETE FROM oidcClients WHERE id = ?', id);
     if (result.changes !== 1) throw new BoxError(BoxError.NOT_FOUND, 'client not found');
 }
 
