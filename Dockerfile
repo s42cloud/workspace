@@ -37,6 +37,10 @@ FROM builder AS app-assistant
 ARG ASSISTANT_REF=master
 RUN /build/build-app.sh assistant "${ASSISTANT_REF}"
 
+FROM builder AS app-mail
+ARG MAIL_REF=master
+RUN /build/build-app.sh mail "${MAIL_REF}"
+
 FROM ${NODE_BASE} AS hub
 WORKDIR /opt/s42/hub
 COPY package.json package-lock.json ./
@@ -59,6 +63,7 @@ COPY --from=app-cubby /opt/s42/apps/cubby/.s42-packages /tmp/s42-packages/cubby
 COPY --from=app-contacts /opt/s42/apps/contacts/.s42-packages /tmp/s42-packages/contacts
 COPY --from=app-calendar /opt/s42/apps/calendar/.s42-packages /tmp/s42-packages/calendar
 COPY --from=app-assistant /opt/s42/apps/assistant/.s42-packages /tmp/s42-packages/assistant
+COPY --from=app-mail /opt/s42/apps/mail/.s42-packages /tmp/s42-packages/mail
 RUN apt-get update && \
     apt-get install -y tini libcap2-bin $(sort -u /tmp/s42-packages/* | tr '\n' ' ') && \
     rm -rf /var/cache/apt /var/lib/apt/lists /tmp/s42-packages
@@ -68,7 +73,7 @@ RUN setcap cap_net_bind_service=+ep /usr/bin/caddy
 
 # one system user per process. fixed ids keep the ownership of /data stable across image updates
 RUN set -e; uid=2000; \
-    for name in hub caddy chat collab cubby contacts calendar assistant; do \
+    for name in hub caddy chat collab cubby contacts calendar assistant mail; do \
         useradd --system --uid "${uid}" --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "s42-${name}"; \
         uid=$((uid + 1)); \
     done
@@ -79,6 +84,7 @@ COPY --from=app-cubby /opt/s42/apps/cubby /opt/s42/apps/cubby
 COPY --from=app-contacts /opt/s42/apps/contacts /opt/s42/apps/contacts
 COPY --from=app-calendar /opt/s42/apps/calendar /opt/s42/apps/calendar
 COPY --from=app-assistant /opt/s42/apps/assistant /opt/s42/apps/assistant
+COPY --from=app-mail /opt/s42/apps/mail /opt/s42/apps/mail
 COPY --from=hub /opt/s42/hub /opt/s42/hub
 
 COPY scripts/s42 /usr/local/bin/s42

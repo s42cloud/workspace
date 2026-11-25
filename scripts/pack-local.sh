@@ -19,7 +19,7 @@ pack() { # <name> <dir>
 }
 
 targets=("$@")
-[[ ${#targets[@]} -eq 0 ]] && targets=(chat collab cubby contacts calendar assistant)
+[[ ${#targets[@]} -eq 0 ]] && targets=(chat collab cubby contacts calendar assistant mail)
 
 for target in "${targets[@]}"; do
     pack "${target}" "${s42_dir}/${target}"

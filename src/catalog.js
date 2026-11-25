@@ -82,6 +82,16 @@ const CATALOG = [
         // needs DEEPSEEK_API_KEY (optionally DEEPSEEK_MODEL, DEEPSEEK_BASE_URL), set by an admin on the apps page
         env: ({ dataDir }) => ({ CONVERSATIONS_DIR: `${dataDir}/conversations` }),
     },
+    {
+        id: 'mail',
+        title: 'Mail',
+        manifestId: 'io.cloudron.mail',
+        subdomain: 'mail',
+        port: 4007,
+        loginRedirectUri: '/auth/callback',
+        command: [ 'node', 'src/server.js' ],
+        env: ({ dataDir }) => ({ MAIL_DB_PATH: `${dataDir}/mail.db` }),
+    },
 ];
 
 function list() {

@@ -72,7 +72,7 @@ case "${id}" in
         (cd frontend && npm_install && NODE_OPTIONS="--max-old-space-size=4096" npm run build)
         rm -rf frontend/node_modules
         ;;
-    contacts|calendar|assistant)
+    contacts|calendar|assistant|mail)
         (cd frontend && npm_install && npm run build)
         rm -rf frontend/node_modules
         npm_install --omit=dev

@@ -1,8 +1,8 @@
 # hub
 
 The s42 workspace in one container: the hub (dashboard, setup wizard, admin settings), the OpenID provider that is
-the user database of all apps, and the apps themselves (chat, collab, cubby as Drive, contacts, calendar, assistant)
-behind caddy.
+the user database of all apps, and the apps themselves (chat, collab, cubby as Drive, contacts, calendar, assistant,
+mail) behind caddy.
 
 Sibling s42 apps live in `../`. Shared Vue UI is `@cloudron/pankow` (source: `../../utils/pankow`). The apps use
 `@cloudron/tegel` (source: `../../utils/tegel`) and expect the Cloudron addon env (oidc, scim, app bridge). The OpenID
@@ -19,7 +19,7 @@ Processes in the container (`src/supervisor.js` starts them, tini is PID 1):
 | supervisor | root | unix socket `/run/s42/supervisor.sock` | writes `/etc/hosts`, loads the caddy config, (re)starts the apps, keeps logs in `/data/logs` |
 | caddy | s42-caddy | 80, 443 (published) | vhosts, Let's Encrypt certificates (HTTP-01) |
 | hub (`src/server.js`) | s42-hub | 3000 hub, 3001 OpenID, 3002 SCIM, 3100+ app bridges | owns all state in `/data/hub/hub.db` (SQLite) |
-| apps | s42-<id> | 4001-4006 | `/data/apps/<id>` as `APP_DATA_DIR`, code in `/opt/s42/apps/<id>` |
+| apps | s42-<id> | 4001-4007 | `/data/apps/<id>` as `APP_DATA_DIR`, code in `/opt/s42/apps/<id>` |
 
 The hub owns the configuration and sends it to the supervisor (`src/runtime.js`, `PUT /config`) at startup and when the
 domain or the enabled apps change. The supervisor keeps no state.
