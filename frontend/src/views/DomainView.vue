@@ -6,6 +6,7 @@ import Section from '../components/Section.vue';
 import EditableField from '../components/EditableField.vue';
 import DomainSetup from '../components/DomainSetup.vue';
 import DnsRecords from '../components/DnsRecords.vue';
+import MailDnsRecords from '../components/MailDnsRecords.vue';
 import { get, post } from '../api.js';
 
 const { notify } = useNotify();
@@ -91,6 +92,10 @@ onMounted(async function () {
           <DnsRecords v-if="dns" :dns="dns" />
         </div>
       </template>
+    </Section>
+
+    <Section v-if="!busy && settings.domain && !changingDomain" title="Mail">
+      <MailDnsRecords />
     </Section>
   </div>
 </template>

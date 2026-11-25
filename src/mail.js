@@ -1,6 +1,7 @@
 import constants from './constants.js';
 import crypto from 'node:crypto';
 import database from './database.js';
+import dns from 'node:dns/promises';
 import logger from './logger.js';
 import safe from '@cloudron/safetydance';
 import settings from './settings.js';
@@ -158,6 +159,69 @@ function scheduleSync() {
     });
 }
 
+// [] if the name has no records of the type
+async function lookup(resolve, name) {
+    const [error, result] = await safe(resolve(name));
+    if (error?.code === 'ENOTFOUND' || error?.code === 'ENODATA') return [];
+    if (error) throw new Error(`DNS lookup of ${name} failed: ${error.code || error.message}`);
+    return result;
+}
+
+function normalizeName(name) {
+    return name.toLowerCase().replace(/\.$/, '');
+}
+
+// sets found (what the name has now) and ok. another SPF record passes if it allows the mail server name, the key of
+// the DKIM record has to match, any DMARC policy passes
+async function checkDnsRecord(record, mailServerName) {
+    if (record.type === 'MX') {
+        record.found = (await lookup(dns.resolveMx, record.name)).map(mx => `${mx.priority} ${normalizeName(mx.exchange)}`);
+        record.ok = record.found.some(mx => mx.split(' ')[1] === mailServerName);
+    } else if (record.type === 'PTR') {
+        record.found = (await lookup(dns.reverse, record.name)).map(normalizeName);
+        record.ok = record.found.includes(mailServerName);
+    } else {
+        const tag = record.value.split(/[ ;]/)[0];
+        record.found = (await lookup(dns.resolveTxt, record.name)).map(chunks => chunks.join('')).filter(txt => txt.startsWith(tag));
+        if (tag === 'v=spf1') record.ok = record.found.some(txt => txt.includes(`a:${mailServerName}`));
+        else if (tag === 'v=DKIM1') record.ok = record.found.some(txt => txt.replace(/\s/g, '').includes(record.value.split('p=')[1]));
+        else record.ok = record.found.length > 0;
+    }
+}
+
+async function checkDnsRecords(domain, records) {
+    const mailServerName = `${constants.HUB_SUBDOMAIN}.${domain}`;
+
+    for (const record of records) {
+        const [error] = await safe(checkDnsRecord(record, mailServerName));
+        if (error) Object.assign(record, { found: [], ok: false, error: error.message });
+    }
+
+    return records;
+}
+
+// the records the domain needs for mail. the reverse record (PTR) of the server IP is set at the hosting provider,
+// without it other mail servers take the mail for spam. check also looks them up
+async function getDnsRecords(domain, { check = false } = {}) {
+    const row = await database.get('SELECT dkimKeyJson, dkimSelector FROM mail WHERE domain = ?', domain);
+    if (!row) return [];
+
+    const mailServerName = `${constants.HUB_SUBDOMAIN}.${domain}`;
+    const publicKey = (safe.JSON.parse(row.dkimKeyJson)?.publicKey || '').split('\n').filter(line => line && !line.startsWith('-----')).join('');
+    const [, serverIps] = await safe(lookup(dns.resolve4, mailServerName));
+    const serverIp = serverIps?.[0];
+
+    const records = [
+        { type: 'MX', name: domain, value: `10 ${mailServerName}` },
+        { type: 'TXT', name: domain, value: `v=spf1 a:${mailServerName} ~all` },
+        { type: 'TXT', name: `${row.dkimSelector}._domainkey.${domain}`, value: `v=DKIM1; t=s; p=${publicKey}` },
+        { type: 'TXT', name: `_dmarc.${domain}`, value: 'v=DMARC1; p=none' },
+    ];
+    if (serverIp) records.push({ type: 'PTR', name: serverIp, value: mailServerName });
+
+    return check ? await checkDnsRecords(domain, records) : records;
+}
+
 // for the webmail app. "mail" is the mail server container, these ports are without TLS
 function emailEnv() {
     return {
@@ -177,5 +241,6 @@ export default {
     listMailboxesByUserId,
     request,
     scheduleSync,
+    getDnsRecords,
     emailEnv,
 };

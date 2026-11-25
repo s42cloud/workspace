@@ -205,6 +205,11 @@ function create() {
         res.json({ hubOrigin, loginUrl: `${hubOrigin}/auth/first-login#${encodeURIComponent(token)}` });
     }));
 
+    router.get('/mail/dns_records', handler(async function (req, res) {
+        const domain = await dashboard.getDomain();
+        res.json({ domain, records: domain ? await mail.getDnsRecords(domain, { check: req.query.check === 'true' }) : [] });
+    }));
+
     router.get('/certificates', handler(async function (req, res) {
         res.json({ certificates: await workspace.getCertificates() });
     }));
