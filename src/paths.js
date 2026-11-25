@@ -23,6 +23,7 @@ export default {
     APPS_DATA_DIR: path.join(DATA_ROOT, 'apps'),
     LOGS_DIR: path.join(DATA_ROOT, 'logs'),
     CADDY_DATA_DIR: path.join(DATA_ROOT, 'caddy'),
+    MAIL_CONFIG_DIR: process.env.S42_MAIL_CONFIG_DIR || path.join(DATA_ROOT, 'mail-config'), // /etc/mail of the mail server
     APPS_CODE_DIR: process.env.S42_APPS_DIR || '/opt/s42/apps',
     SUPERVISOR_SOCKET: process.env.S42_SUPERVISOR_SOCKET || '/run/s42/supervisor.sock',
     CODE_DIR,

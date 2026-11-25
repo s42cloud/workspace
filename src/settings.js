@@ -8,6 +8,10 @@ const DOMAIN_KEY = 'domain'; // workspace domain. apps run on <subdomain>.<domai
 const WORKSPACE_NAME_KEY = 'workspace_name';
 const ACME_EMAIL_KEY = 'acme_email';
 const SESSION_SECRET_KEY = 'session_secret';
+const MAIL_TOKEN_KEY = 'mail_token';
+const MAIL_RELAY_TOKEN_KEY = 'mail_relay_token';
+const MAIL_DOMAIN_KEY = 'mail_domain'; // the mail server name is <mail_subdomain>.<mail_domain>, read by the mail server
+const MAIL_SUBDOMAIN_KEY = 'mail_subdomain';
 
 const DEFAULTS = {
     [LANGUAGE_KEY]: 'en',
@@ -48,4 +52,8 @@ export default {
     WORKSPACE_NAME_KEY,
     ACME_EMAIL_KEY,
     SESSION_SECRET_KEY,
+    MAIL_TOKEN_KEY,
+    MAIL_RELAY_TOKEN_KEY,
+    MAIL_DOMAIN_KEY,
+    MAIL_SUBDOMAIN_KEY,
 };

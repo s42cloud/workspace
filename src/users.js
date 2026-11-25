@@ -17,12 +17,12 @@ import util from 'node:util';
 
 const { trace } = logger('users');
 
-// Users of the workspace. This is also the user database of the OpenID provider. Ported from the box users.js,
-// without LDAP, invites, password reset mails and support logins.
+// Users of the workspace. This is also the user database of the OpenID provider and of the mail server.
 
 const SOURCE_WEBADMIN = 'webadmin'; // the hub and its OpenID client
 const SOURCE_APP = 'app'; // /verify-app-password of the app bridge (CalDAV, CardDAV, WebDAV)
 const SOURCE_OIDC = 'oidc'; // OpenID login to an app
+const SOURCE_MAIL = 'mail'; // /verify-email of the mail server (IMAP, SMTP, Sieve)
 
 const APP_ID_SCOPED_SOURCES = new Set([ SOURCE_APP, SOURCE_OIDC ]);
 const APP_PASSWORD_ONLY_SOURCES = new Set([ SOURCE_APP ]);
@@ -41,7 +41,7 @@ const RESERVED_USERNAMES = [ 'admin', 'no-reply', 'postmaster', 'mailer-daemon',
 const CRYPTO_SALT_SIZE = 64;
 const CRYPTO_ITERATIONS = 10000;
 const CRYPTO_KEY_LENGTH = 512;
-const CRYPTO_DIGEST = 'sha1'; // same as the box, so password hashes stay portable
+const CRYPTO_DIGEST = 'sha1';
 
 const pbkdf2Async = util.promisify(crypto.pbkdf2);
 
@@ -458,6 +458,7 @@ export default {
     SOURCE_WEBADMIN,
     SOURCE_APP,
     SOURCE_OIDC,
+    SOURCE_MAIL,
     ROLE_USER,
     ROLE_ADMIN,
     ROLE_SUPERADMIN,

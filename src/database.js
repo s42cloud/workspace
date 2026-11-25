@@ -3,12 +3,11 @@ import mysql from 'mysql2/promise';
 
 const { log } = logger('database');
 
-// The hub keeps users, groups, OpenID clients and settings in the MySQL database "box", which it shares with the mail
-// addon. The tables the addon reads or writes (users, userGroups, groupMembers, settings, eventlog and the mail tables)
-// have the columns and types of the box schema. The OpenID records (sessions, grants, tokens) stay in the JSON store
-// of oidc/store.js, like on the box.
+// The hub keeps users, groups, OpenID clients and settings in MySQL, which it shares with the mail server. The tables
+// the mail server reads or writes (users, userGroups, groupMembers, settings, eventlog and the mail tables) have the
+// columns it expects. The OpenID records (sessions, grants, tokens) stay in the JSON store of oidc/store.js.
 
-const DATABASE_NAME = 'box';
+const DATABASE_NAME = 'box'; // the mail server expects this name
 
 const gConfig = {
     host: process.env.S42_MYSQL_HOST || '127.0.0.1',
@@ -135,7 +134,7 @@ const SCHEMA = [
         PRIMARY KEY (id)
     )`,
 
-    // the mail tables of the box. the mail addon manages their rows, the hub adds the domain and the mailboxes
+    // the mail tables. the mail server manages their rows, the hub adds the domain and the mailboxes (mail.js)
     `CREATE TABLE IF NOT EXISTS domains (
         domain VARCHAR(128) NOT NULL,
         zoneName VARCHAR(128) NOT NULL,

@@ -152,7 +152,7 @@ const sessions = defineRecord(KINDS.SESSION, util.TTL.Session, function (base) {
 
 // Opaque access tokens of apps: { jti (the token), clientId, accountId, grantId, gty, scope, sessionUid, claims,
 // expiresWithSession, iat, exp }. Tokens of the dashboard, the cli and local development are login tokens instead
-// (login-tokens.js), which the box API accepts.
+// (login-tokens.js), which the hub API accepts.
 const accessTokens = defineRecord(KINDS.ACCESS_TOKEN, util.TTL.AccessToken, function (base) {
     function isLoginTokenClient(clientId) {
         return [ oidcClients.ID_WEBADMIN, oidcClients.ID_DEVELOPMENT, oidcClients.ID_CLI ].includes(clientId);
@@ -186,7 +186,7 @@ const accessTokens = defineRecord(KINDS.ACCESS_TOKEN, util.TTL.AccessToken, func
         return id;
     }
 
-    // the valid token or null. login tokens come back as { accountId, clientId } without scope, they are for the box API only
+    // the valid token or null. login tokens come back as { accountId, clientId } without scope, they are for the hub API only
     async function find(id) {
         assert.strictEqual(typeof id, 'string');
 

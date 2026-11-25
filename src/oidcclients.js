@@ -7,7 +7,7 @@ import database from './database.js';
 // for native clients. The hub signs in with its own client ID_HUB.
 
 const ID_HUB = 'hub'; // the hub itself, a normal confidential client
-const ID_WEBADMIN = 'cid-webadmin'; // unused, kept for the ported box code
+const ID_WEBADMIN = 'cid-webadmin'; // unused
 const ID_DEVELOPMENT = 'cid-development'; // unused. records.js treats these ids as login token clients
 const ID_CLI = 'cid-cli'; // unused
 

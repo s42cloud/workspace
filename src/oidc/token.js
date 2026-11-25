@@ -238,7 +238,7 @@ async function refreshTokenGrant(req, res, next) {
 }
 
 // RFC 8693 token exchange. Apps exchange a user's access token for a short-lived JWT that only the resource (audience) accepts
-// resource is an app origin, the dashboard origin (box API and app bridge) or the mail server
+// resource is an app origin, the hub origin (hub API and app bridge) or the mail server
 async function resolveResource(resource) {
     assert.strictEqual(typeof resource, 'string');
 

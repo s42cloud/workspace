@@ -1,6 +1,6 @@
 import settings from './settings.js';
 
-// the box stores keys as blobs. here they are settings rows with a blob_ prefix
+// keys are settings rows with a blob_ prefix
 const OIDC_KEY_EDDSA = 'oidc_key_eddsa';
 const OIDC_KEY_RS256 = 'oidc_key_rs256';
 

@@ -3,6 +3,7 @@ import AuditSource from '../auditsource.js';
 import express from 'express';
 import dashboard from '../dashboard.js';
 import groups from '../groups.js';
+import mail from '../mail.js';
 import profile from './profile.js';
 import runtime from '../runtime.js';
 import supervisor from '../supervisorclient.js';
@@ -54,6 +55,7 @@ function create() {
         if (role && users.compareRoles(req.user.role, role) < 0) throw new HttpError(403, 'Cannot create a user with a higher role');
 
         const id = await users.add(email, { username, password, displayName: displayName || '', role: role || users.ROLE_USER }, AuditSource.fromRequest(req));
+        mail.scheduleSync();
         res.status(201).json(users.removePrivateFields(await users.get(id)));
     }));
 
@@ -73,6 +75,7 @@ function create() {
         if (req.targetUser.id === req.user.id && ('role' in data || data.active === false)) throw new HttpError(409, 'Cannot change your own role or disable yourself');
 
         await users.update(req.targetUser, data, AuditSource.fromRequest(req));
+        if ('username' in data) mail.scheduleSync();
         res.json(users.removePrivateFields(await users.get(req.targetUser.id)));
     }));
 
@@ -105,6 +108,7 @@ function create() {
         if (req.targetUser.id === req.user.id) throw new HttpError(409, 'Cannot remove yourself');
         if (!canManage(req.user, req.targetUser)) throw new HttpError(403, 'Cannot remove a user with a higher role');
         await users.del(req.targetUser, AuditSource.fromRequest(req));
+        mail.scheduleSync();
         res.status(204).end();
     }));
 

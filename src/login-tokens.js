@@ -2,8 +2,6 @@ import crypto from 'node:crypto';
 import database from './database.js';
 
 // One-time tokens the setup hands to the browser, so that the IdP signs in the new admin without the password.
-// The box also uses these for dashboard sessions. The hub has no such clients, see oidcclients.js.
-
 function postProcess(row) {
     if (!row) return null;
     const { oidcContextJson, ...token } = row;

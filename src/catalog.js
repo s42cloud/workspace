@@ -2,7 +2,7 @@
 // Every app runs as its own system user (s42-<id>), listens on its port on 127.0.0.1 and keeps its state in
 // /data/apps/<id>, which the app sees as APP_DATA_DIR. The reverse proxy serves it on <subdomain>.<domain>.
 //
-// The env of an app is the Cloudron addon env (oidc, scim, app bridge) plus what its start.sh used to export.
+// The env of an app is the platform env (OpenID, SCIM, app bridge, src/runtime.js) plus what its start.sh used to export.
 // Admins can add env vars (API keys) to an app on its admin page (apps.setEnv()).
 // kinds are the types other apps ask the app bridge for (/default-app/<type>). Every app also gets <APP ID>_ORIGIN
 // of the other enabled apps (src/runtime.js).
@@ -89,6 +89,7 @@ const CATALOG = [
         subdomain: 'mail',
         port: 4007,
         loginRedirectUri: '/auth/callback',
+        email: true, // IMAP, SMTP and Sieve of the mail server (mail.emailEnv())
         command: [ 'node', 'src/server.js' ],
         env: ({ dataDir }) => ({ MAIL_DB_PATH: `${dataDir}/mail.db` }),
     },

@@ -8,8 +8,10 @@ Sibling s42 apps live in `../`. Shared Vue UI is `@cloudron/pankow` (source: `..
 `@cloudron/tegel` (source: `../../utils/tegel`) and expect the Cloudron addon env (oidc, scim, app bridge). The OpenID
 provider and the SCIM server are ported from `../../platform/box/src` (`oidc/`, `oidcserver.js`, `scimserver.js`).
 Keep `src/oidc/` close to the box copy, so fixes can be carried over. The box modules it imports (`users.js`,
-`apps.js`, `oidcclients.js`, `settings.js`, ...) are smaller versions here with the same function names. The tables
-are the box tables in the MySQL database `box` (`src/database.js` creates them), so the mail-addon can read them.
+`apps.js`, `oidcclients.js`, `settings.js`, ...) are smaller versions here with the same function names. The state is
+in MySQL (`src/database.js` creates the tables), which the mail server reads and writes too.
+
+Do not mention Cloudron or box in code comments, s42 is a separate project.
 
 ## Architecture
 

@@ -27,9 +27,12 @@ const NODE_BIN = process.execPath;
 // S42_TLS=internal: certificates from the local CA of caddy, which every process here trusts. For tests on *.localhost
 const TLS_MODE = process.env.S42_TLS === 'internal' ? 'internal' : 'acme';
 const LOCAL_CA_FILE = '/run/s42/local-ca.crt';
+const MAIL_CERTIFICATE_CHECK_MS = 30 * 1000;
+// where the hub finds the database and the mail server (compose.yaml)
+const HUB_ENV_NAMES = [ 'S42_MYSQL_HOST', 'S42_MYSQL_PORT', 'S42_MYSQL_PASSWORD', 'S42_MAIL_ORIGIN' ];
 
 const gProcesses = new Map(); // name => process record, see createProcess()
-let gConfig = { domain: '', acmeEmail: '', apps: [] };
+let gConfig = { domain: '', acmeEmail: '', mail: null, apps: [] };
 let gShuttingDown = false;
 
 function log(...args) {
@@ -215,6 +218,57 @@ async function loadCaddyConfig() {
     }
 }
 
+// returns true if the content changed. the rename keeps readers from seeing half a file
+function writeIfChanged(file, content, mode) {
+    if (fs.existsSync(file) && fs.readFileSync(file).equals(Buffer.from(content))) return false;
+    fs.writeFileSync(`${file}.tmp`, content, { mode });
+    fs.chmodSync(`${file}.tmp`, mode);
+    fs.renameSync(`${file}.tmp`, file);
+    return true;
+}
+
+// the newest certificate of host in the storage of caddy, of any issuer
+function findCertificate(host) {
+    const root = path.join(paths.CADDY_DATA_DIR, 'certificates');
+    let found = null;
+    for (const issuer of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+        const cert = path.join(root, issuer, host, `${host}.crt`);
+        const key = path.join(root, issuer, host, `${host}.key`);
+        if (!fs.existsSync(cert) || !fs.existsSync(key)) continue;
+        const mtimeMs = fs.statSync(cert).mtimeMs;
+        if (!found || mtimeMs > found.mtimeMs) found = { cert, key, mtimeMs };
+    }
+    return found;
+}
+
+// the mail server is hub.<domain> and uses its certificate. it waits for tls_cert.pem at its first start and only
+// reads the files when it starts, so a renewed certificate needs a restart of the mail container
+function syncMailCertificate() {
+    if (!gConfig.domain || !gConfig.mail) return;
+
+    const found = findCertificate(`${constants.HUB_SUBDOMAIN}.${gConfig.domain}`);
+    if (!found) return;
+
+    const certFile = path.join(paths.MAIL_CONFIG_DIR, 'tls_cert.pem');
+    const hadCertificate = fs.existsSync(certFile);
+    // the mail server reads the key as another user
+    const keyChanged = writeIfChanged(path.join(paths.MAIL_CONFIG_DIR, 'tls_key.pem'), fs.readFileSync(found.key), 0o644);
+    const certChanged = writeIfChanged(certFile, fs.readFileSync(found.cert), 0o644);
+    if (!keyChanged && !certChanged) return;
+
+    if (hadCertificate) log('mail server certificate updated, restart the mail container to load it');
+    else log('mail server certificate written');
+}
+
+// /etc/mail of the mail server: the tokens it starts with, the DH parameters (RFC 7919 ffdhe2048) and the certificate
+function writeMailConfig(config) {
+    if (!config.mail) return;
+
+    writeIfChanged(path.join(paths.MAIL_CONFIG_DIR, 'dhparams.pem'), fs.readFileSync(path.join(paths.CODE_DIR, 'src', 'ffdhe2048.pem')), 0o644);
+    writeIfChanged(path.join(paths.MAIL_CONFIG_DIR, 'env'), `CLOUDRON_MAIL_TOKEN=${config.mail.token}\nCLOUDRON_RELAY_TOKEN=${config.mail.relayToken}\n`, 0o600);
+    syncMailCertificate();
+}
+
 function ensureDir(dir, user) {
     fs.mkdirSync(dir, { recursive: true });
     if (user) {
@@ -246,6 +300,7 @@ async function applyConfig(config) {
     writeHosts(config.domain, config.apps.filter(app => app.enabled));
     await loadCaddyConfig();
     if (TLS_MODE === 'internal' && config.domain) await exportLocalCa();
+    writeMailConfig(config);
 
     for (const app of config.apps) {
         const name = `app-${app.id}`;
@@ -377,7 +432,7 @@ async function shutdown(signal) {
 }
 
 async function main() {
-    for (const dir of [ paths.LOGS_DIR, paths.APPS_DATA_DIR ]) ensureDir(dir);
+    for (const dir of [ paths.LOGS_DIR, paths.APPS_DATA_DIR, paths.MAIL_CONFIG_DIR ]) ensureDir(dir);
     ensureDir(paths.HUB_DATA_DIR, 's42-hub');
     ensureDir(paths.CADDY_DATA_DIR, 's42-caddy');
 
@@ -397,8 +452,23 @@ async function main() {
         user: 's42-hub',
         command: [ NODE_BIN, path.join(paths.CODE_DIR, 'src', 'server.js') ],
         cwd: paths.CODE_DIR,
-        env: { ...baseEnv(), HOME: paths.HUB_DATA_DIR, S42_DATA_DIR: paths.DATA_ROOT, S42_APPS_DIR: paths.APPS_CODE_DIR, S42_SUPERVISOR_SOCKET: paths.SUPERVISOR_SOCKET },
+        env: {
+            ...baseEnv(),
+            ...Object.fromEntries(HUB_ENV_NAMES.filter(name => process.env[name]).map(name => [ name, process.env[name] ])),
+            HOME: paths.HUB_DATA_DIR,
+            S42_DATA_DIR: paths.DATA_ROOT,
+            S42_APPS_DIR: paths.APPS_CODE_DIR,
+            S42_SUPERVISOR_SOCKET: paths.SUPERVISOR_SOCKET,
+        },
     });
+
+    setInterval(function () {
+        try {
+            syncMailCertificate();
+        } catch (error) {
+            log('mail server certificate:', error.message);
+        }
+    }, MAIL_CERTIFICATE_CHECK_MS);
 
     process.on('SIGTERM', () => shutdown('SIGTERM'));
     process.on('SIGINT', () => shutdown('SIGINT'));

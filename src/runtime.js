@@ -5,6 +5,7 @@ import catalog from './catalog.js';
 import constants from './constants.js';
 import dashboard from './dashboard.js';
 import logger from './logger.js';
+import mail from './mail.js';
 import oidcClients from './oidcclients.js';
 import path from 'node:path';
 import paths from './paths.js';
@@ -16,7 +17,7 @@ const { log } = logger('runtime');
 // Turns the hub state (domain, enabled apps, OpenID clients, SCIM tokens) into the config of the supervisor and
 // sends it. Called at startup and whenever the domain or the enabled apps change.
 
-// the env of an app, as the Cloudron platform sets it for the oidc, scim and localstorage addons
+// the env of an app: OpenID client, SCIM, app bridge and data directory
 async function appEnv(app, domain) {
     const hubOrigin = `https://${constants.HUB_SUBDOMAIN}.${domain}`;
     const issuer = `${hubOrigin}/openid`;
@@ -46,20 +47,21 @@ async function appEnv(app, domain) {
     };
 
     // where the other apps are, as <APP ID>_ORIGIN (CALENDAR_ORIGIN, CUBBY_ORIGIN, ...). apps guess these from the
-    // issuer otherwise, which assumes the Cloudron dashboard name (my.<domain>)
+    // issuer otherwise, which assumes another hub name (my.<domain>)
     for (const other of await apps.list()) {
         if (other.enabled && other.id !== app.id) env[`${other.id.toUpperCase()}_ORIGIN`] = other.origin;
     }
 
     const entry = catalog.get(app.id);
     if (entry.publicClientLoginRedirectUri) env.CLOUDRON_OIDC_PUBLIC_CLIENT_ID = `${app.id}-oidc-public`;
+    if (entry.email) Object.assign(env, mail.emailEnv());
 
     return { ...await apps.getEnv(app.id), ...env, ...entry.env({ env, dataDir, domain }) };
 }
 
 async function buildConfig() {
     const domain = await dashboard.getDomain();
-    const config = { domain, acmeEmail: await settings.get(settings.ACME_EMAIL_KEY) || '', apps: [] };
+    const config = { domain, acmeEmail: await settings.get(settings.ACME_EMAIL_KEY) || '', mail: await mail.getTokens(), apps: [] };
 
     for (const app of await apps.list()) {
         const entry = catalog.get(app.id);
@@ -80,6 +82,7 @@ async function buildConfig() {
 async function apply() {
     await apps.syncOidcClients();
     await oidcClients.ensureHubClient();
+    await mail.setup(await dashboard.getDomain());
 
     if (!supervisor.isAvailable()) {
         log('apply: no supervisor, not starting apps (development mode)');

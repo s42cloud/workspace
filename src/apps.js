@@ -7,7 +7,7 @@ import oidcClients from './oidcclients.js';
 import settings from './settings.js';
 import users from './users.js';
 
-// The installed apps in the shape the ported box code expects: { id, fqdn, subdomain, label, manifest, ... }.
+// The installed apps: { id, fqdn, subdomain, label, manifest, ... }.
 // The catalog says which apps exist, the apps table whether the admin enabled them and their SCIM token.
 
 function toApp(entry, row, domain) {
