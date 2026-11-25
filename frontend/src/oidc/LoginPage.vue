@@ -169,9 +169,9 @@ async function onLoginWithPasskey() {
 
 onMounted(async () => {
   // placed optionally in local storage by setupaccount.js
-  const autoLoginToken = localStorage.cloudronFirstTimeToken;
+  const autoLoginToken = localStorage.s42FirstTimeToken;
   if (autoLoginToken) {
-    localStorage.removeItem('cloudronFirstTimeToken');
+    localStorage.removeItem('s42FirstTimeToken');
     try {
       const res = await fetcher.post(submitUrl, { autoLoginToken });
       window.location.replace(res.body.redirectTo || '/');
@@ -187,7 +187,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <PublicPageLayout v-show="ready" :footer="footer" :icon-url="iconUrl" :cloudron-name="name">
+  <PublicPageLayout v-show="ready" :footer="footer" :icon-url="iconUrl" :workspace-name="name">
       <div>
         <h2>{{ twoFARequired ? 'Two-factor authentication' : 'Log in' }}</h2>
         <p style="margin-bottom: 8px">{{ note }}</p>

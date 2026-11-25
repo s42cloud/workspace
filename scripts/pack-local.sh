@@ -19,7 +19,7 @@ pack() { # <name> <dir>
 }
 
 targets=("$@")
-[[ ${#targets[@]} -eq 0 ]] && targets=(chat collab cubby contacts calendar tegel)
+[[ ${#targets[@]} -eq 0 ]] && targets=(chat collab cubby contacts calendar assistant tegel)
 
 for target in "${targets[@]}"; do
     if [[ "${target}" == "tegel" ]]; then pack tegel "$(cd "${s42_dir}/../utils/tegel" && pwd)"; else pack "${target}" "${s42_dir}/${target}"; fi

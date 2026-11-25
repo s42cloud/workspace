@@ -1,6 +1,6 @@
 import settings from './settings.js';
 
-async function getCloudronName() {
+async function getWorkspaceName() {
     return await settings.get(settings.WORKSPACE_NAME_KEY);
 }
 
@@ -13,7 +13,7 @@ function getCustomCssUrl() {
 }
 
 export default {
-    getCloudronName,
+    getWorkspaceName,
     renderFooter,
     getCustomCssUrl,
 };

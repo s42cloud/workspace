@@ -160,7 +160,7 @@ async function onRemoveSession(session) {
   if (session.current) {
     const result = await del('/api/me/sessions/current');
     if (!result.ok) {
-      notify({ type: 'danger', text: result.message || 'Could not end the Cloudron session' });
+      notify({ type: 'danger', text: result.message || 'Could not end the session' });
       return;
     }
 

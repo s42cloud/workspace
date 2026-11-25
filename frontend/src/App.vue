@@ -11,7 +11,7 @@ const ready = ref(false);
 const profileMenuRef = ref(null);
 const avatarButton = ref(null);
 const user = ref(null);
-const config = ref({ name: 's42', domain: '', hubOrigin: '', setupStep: 'admin' });
+const config = ref({ name: 'S42', domain: '', hubOrigin: '', setupStep: 'admin' });
 const apps = ref([]);
 const appsError = ref('');
 const displayName = computed(() => user.value?.displayName || user.value?.username || '');

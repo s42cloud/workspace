@@ -5,6 +5,8 @@
 # The source is apps-local/<id>.tar.gz from the build context if it exists (scripts/pack-local.sh),
 # otherwise the GitLab archive of <ref>, which can be a branch or a tag.
 # A non-empty tegel ref replaces the @cloudron/tegel the app installed from npm with that ref (until a release has it).
+# The app's own Dockerfile stays the source of its system packages (written to .s42-packages for the final image) and of
+# the versions of what it downloads (the craft editors of cubby).
 
 set -eu
 
@@ -33,6 +35,28 @@ fi
 
 cd "${dest}"
 
+# the apt packages the app's Dockerfile installs. the final image installs those of all apps
+if [[ -f Dockerfile ]]; then node /build/dockerfile.mjs Dockerfile packages > .s42-packages; else : > .s42-packages; fi
+
+dockerfile_arg() { # <name>. default of an ARG in the app's Dockerfile
+    node /build/dockerfile.mjs Dockerfile args | sed -n "s/^$1=//p" | head -n1
+}
+
+# the web builds of the craft editors (gridcraft, wordcraft, deckcraft) cubby embeds, at the versions of its Dockerfile
+fetch_crafts() {
+    local arg name version
+    for arg in $(node /build/dockerfile.mjs Dockerfile args | sed -n 's/^\([A-Z]*CRAFT\)_VERSION=.*/\1/p'); do
+        name="$(echo "${arg}" | tr '[:upper:]' '[:lower:]')"
+        version="$(dockerfile_arg "${arg}_VERSION")"
+        echo "==> Downloading ${name} ${version}"
+        curl --fail --silent --show-error --location -o "/tmp/${name}.zip" "https://github.com/storytold/${name}/releases/download/v${version}/${name}-web-${version}.zip"
+        rm -rf "/tmp/${name}" "frontend/public/${name}" && mkdir -p "frontend/public/${name}"
+        unzip -q "/tmp/${name}.zip" -d "/tmp/${name}"
+        mv "/tmp/${name}/${name}-web-${version}"/* "frontend/public/${name}/"
+        rm -rf "/tmp/${name}" "/tmp/${name}.zip"
+    done
+}
+
 npm_install() { # [--omit=dev]
     if [[ -f package-lock.json ]]; then npm ci --no-audit --no-fund "$@"; else npm install --no-audit --no-fund "$@"; fi
 }
@@ -45,11 +69,12 @@ case "${id}" in
         npm prune --omit=dev --no-audit --no-fund
         ;;
     cubby)
+        fetch_crafts
         npm_install --omit=dev
         (cd frontend && npm_install && NODE_OPTIONS="--max-old-space-size=4096" npm run build)
         rm -rf frontend/node_modules
         ;;
-    contacts|calendar)
+    contacts|calendar|assistant)
         (cd frontend && npm_install && npm run build)
         rm -rf frontend/node_modules
         npm_install --omit=dev

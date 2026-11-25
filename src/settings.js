@@ -11,7 +11,7 @@ const SESSION_SECRET_KEY = 'session_secret';
 
 const DEFAULTS = {
     [LANGUAGE_KEY]: 'en',
-    [WORKSPACE_NAME_KEY]: 's42',
+    [WORKSPACE_NAME_KEY]: 'S42',
 };
 
 async function get(name) {

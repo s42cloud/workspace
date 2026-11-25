@@ -37,7 +37,7 @@ async function appStatus() {
     const processes = supervisor.isAvailable() ? await supervisor.getStatus() : [];
     return (await apps.list()).map(function (app) {
         const process = processes.find(p => p.name === `app-${app.id}`);
-        return { id: app.id, label: app.label, subdomain: app.subdomain, fqdn: app.fqdn, origin: app.origin, enabled: app.enabled, iconUrl: app.iconUrl, process: process || null };
+        return { id: app.id, label: app.label, subdomain: app.subdomain, fqdn: app.fqdn, origin: app.origin, enabled: app.enabled, iconUrl: app.iconUrl, envHint: app.envHint, process: process || null };
     });
 }
 
@@ -138,6 +138,19 @@ function create() {
         if (typeof req.body?.enabled !== 'boolean') throw new HttpError(400, 'enabled must be a boolean');
 
         await apps.setEnabled(app.id, req.body.enabled);
+        await runtime.apply();
+        res.status(204).end();
+    }));
+
+    router.get('/apps/:id/env', handler(async function (req, res) {
+        if (!await apps.get(req.params.id)) throw new HttpError(404, 'App not found');
+        res.json({ env: await apps.getEnv(req.params.id) });
+    }));
+
+    // replaces the env vars of the app and restarts it
+    router.post('/apps/:id/env', handler(async function (req, res) {
+        if (!await apps.get(req.params.id)) throw new HttpError(404, 'App not found');
+        await apps.setEnv(req.params.id, req.body?.env);
         await runtime.apply();
         res.status(204).end();
     }));

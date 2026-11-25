@@ -1,8 +1,10 @@
+import BoxError from './boxerror.js';
 import catalog from './catalog.js';
 import crypto from 'node:crypto';
 import dashboard from './dashboard.js';
 import database from './database.js';
 import oidcClients from './oidcclients.js';
+import settings from './settings.js';
 import users from './users.js';
 
 // The installed apps in the shape the ported box code expects: { id, fqdn, subdomain, label, manifest, ... }.
@@ -19,6 +21,7 @@ function toApp(entry, row, domain) {
         fqdn: domain ? `${entry.subdomain}.${domain}` : '',
         origin: domain ? `https://${entry.subdomain}.${domain}` : '',
         iconUrl: `/api/apps/${entry.id}/icon`,
+        envHint: entry.envHint || '',
         aliasDomains: [],
         secondaryDomains: [],
         accessRestriction: null, // every user may use every app for now
@@ -72,6 +75,23 @@ function isOperator(app, user) {
     return users.isAdmin(user);
 }
 
+// env vars an admin set for an app, { NAME: value }. stored as a setting, the platform env wins over them
+const ENV_NAME_FORMAT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+async function getEnv(id) {
+    return await settings.getJson(`app_env_${id}`) || {};
+}
+
+async function setEnv(id, env) {
+    if (typeof env !== 'object' || env === null || Array.isArray(env)) throw new BoxError(BoxError.BAD_FIELD, 'env must be an object');
+    for (const [ name, value ] of Object.entries(env)) {
+        if (!ENV_NAME_FORMAT.test(name)) throw new BoxError(BoxError.BAD_FIELD, `invalid env name ${name}`);
+        if (name.startsWith('CLOUDRON') || [ 'PORT', 'APP_DATA_DIR', 'NODE_ENV', 'PATH', 'HOME' ].includes(name)) throw new BoxError(BoxError.BAD_FIELD, `${name} is set by the workspace`);
+        if (typeof value !== 'string') throw new BoxError(BoxError.BAD_FIELD, `value of ${name} must be a string`);
+    }
+    await settings.setJson(`app_env_${id}`, env);
+}
+
 async function getScimToken(id) {
     return rows().get(id)?.scimToken || '';
 }
@@ -103,6 +123,8 @@ export default {
     canAccess,
     isOperator,
     getScimToken,
+    getEnv,
+    setEnv,
     getIdByScimToken,
     syncOidcClients,
 };

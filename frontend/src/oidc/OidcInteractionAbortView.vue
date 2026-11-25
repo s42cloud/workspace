@@ -11,13 +11,13 @@ const props = defineProps({
 });
 
 // coming from oidc_error.html server-side rendered
-const cloudronName = props.config.name || 's42';
+const workspaceName = props.config.name || 'S42';
 const submitUrl = props.config.submitUrl || '/';
 
 </script>
 
 <template>
-  <PublicPageLayout :footer="props.config.footer || ''" :cloudron-name="cloudronName">
+  <PublicPageLayout :footer="props.config.footer || ''" :workspace-name="workspaceName">
     <div>
       <h2>You do not have access</h2>
       <br/>

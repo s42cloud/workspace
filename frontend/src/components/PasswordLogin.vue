@@ -6,7 +6,7 @@ import { post } from '../api.js';
 // Login while the workspace has no domain yet. After that the OpenID provider on hub.<domain> does the login.
 
 defineProps({
-  name: { type: String, default: 's42' }
+  name: { type: String, default: 'S42' }
 });
 
 const emit = defineEmits([ 'success' ]);

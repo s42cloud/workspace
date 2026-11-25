@@ -386,7 +386,7 @@ function generateTotpBackupCode() {
 async function setTotpSecret(user, auditSource) {
     if (user.totpEnabled) throw new BoxError(BoxError.ALREADY_EXISTS, '2FA is already enabled');
 
-    const name = await branding.getCloudronName();
+    const name = await branding.getWorkspaceName();
     const secret = speakeasy.generateSecret({ name: `${name} (${user.username})` });
 
     await update(user, { totpSecret: secret.base32, totpEnabled: false }, auditSource);

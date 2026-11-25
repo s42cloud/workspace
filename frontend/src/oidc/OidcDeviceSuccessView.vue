@@ -10,12 +10,12 @@ const props = defineProps({
 });
 
 // coming from oidc_device_success.html server-side rendered (optional)
-const cloudronName = props.config.name || 's42';
+const workspaceName = props.config.name || 'S42';
 
 </script>
 
 <template>
-  <PublicPageLayout :cloudron-name="cloudronName">
+  <PublicPageLayout :workspace-name="workspaceName">
     <div class="oidc-message">
       <h2>Success</h2>
       <p>Your device has been authorized. You can close this window.</p>

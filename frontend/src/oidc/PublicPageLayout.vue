@@ -10,9 +10,9 @@ defineProps({
     type: String,
     default: '/icon.svg',
   },
-  cloudronName: {
+  workspaceName: {
     type: String,
-    default: 's42',
+    default: 'S42',
   }
 });
 
@@ -22,14 +22,14 @@ defineProps({
   <div class="public-page-layout">
     <div class="public-page-layout-root">
       <div class="public-page-layout-left pankow-no-mobile">
-        <img class="cloudron-avatar" width="128" height="128" :src="iconUrl"/>
-        <div class="cloudron-name">{{ cloudronName }}</div>
+        <img class="workspace-avatar" width="128" height="128" :src="iconUrl"/>
+        <div class="workspace-name">{{ workspaceName }}</div>
       </div>
 
       <div class="public-page-layout-right">
         <div class="public-page-layout-mobile-logo">
-          <img class="cloudron-avatar" width="128" height="128" :src="iconUrl"/>
-          <div class="cloudron-name">{{ cloudronName }}</div>
+          <img class="workspace-avatar" width="128" height="128" :src="iconUrl"/>
+          <div class="workspace-name">{{ workspaceName }}</div>
         </div>
         <div class="public-page-layout-right-slot">
           <slot></slot>
@@ -98,12 +98,12 @@ defineProps({
   }
 }
 
-.public-page-layout-left .cloudron-avatar {
+.public-page-layout-left .workspace-avatar {
   margin-bottom: 20px;
   border-radius: 10px;
 }
 
-.public-page-layout-left .cloudron-name {
+.public-page-layout-left .workspace-name {
   font-family: var(--font-family--header);
   font-weight: 400;
   font-size: 1.75em;
@@ -126,7 +126,7 @@ defineProps({
   max-width: 400px;
 }
 
-.cloudron-avatar {
+.workspace-avatar {
   border-radius: 10px;
   width: 128px;
   height: 128px;
@@ -161,7 +161,7 @@ defineProps({
     text-align: left;
   }
 
-  .cloudron-avatar {
+  .workspace-avatar {
     border-radius: 10px;
     width: 96px;
     height: 96px;

@@ -1,6 +1,7 @@
 import appTokens from './apptokens.js';
 import apps from './apps.js';
 import BoxError from './boxerror.js';
+import catalog from './catalog.js';
 import constants from './constants.js';
 import express from 'express';
 import http from 'node:http';
@@ -70,9 +71,11 @@ function verifyAppToken(appId) {
     };
 }
 
-// the app of a kind (meet, office). none of these ship yet
+// the domain of the enabled app of a kind (contacts, calendar, files). empty for kinds that do not ship (meet, office, email)
 async function getDefaultApp(req, res, next) {
-    next(new HttpSuccess(200, { domain: '' }));
+    const entry = catalog.list().find(e => (e.kinds || []).includes(req.params.type));
+    const app = entry ? await apps.get(entry.id) : null;
+    next(new HttpSuccess(200, { domain: app?.enabled ? app.fqdn : '' }));
 }
 
 function createApp(appId) {

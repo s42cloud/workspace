@@ -11,15 +11,15 @@ const props = defineProps({
 });
 
 // coming from oidc_error.html server-side rendered
-const name = props.config.name || 's42';
-const cloudronName = props.config.name || 's42';
+const name = props.config.name || 'S42';
+const workspaceName = props.config.name || 'S42';
 const iconUrl = props.config.iconUrl || '';
 const errorMessage = props.config.errorMessage || '';
 
 </script>
 
 <template>
-  <PublicPageLayout :footer="props.config.footer || ''" :icon-url="iconUrl" :cloudron-name="cloudronName">
+  <PublicPageLayout :footer="props.config.footer || ''" :icon-url="iconUrl" :workspace-name="workspaceName">
     <div class="oidc-message">
       <h2>{{ name }} OpenID Error</h2>
       <div class="error-message">{{ errorMessage }}</div>

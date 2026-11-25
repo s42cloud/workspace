@@ -42,13 +42,13 @@ async function appEnv(app, domain) {
         CLOUDRON_OIDC_PROFILE_ENDPOINT: `${issuer}/me`,
         CLOUDRON_OIDC_CLIENT_ID: client.id,
         CLOUDRON_OIDC_CLIENT_SECRET: client.secret,
-        CLOUDRON_OIDC_PROVIDER_NAME: await branding.getCloudronName(),
+        CLOUDRON_OIDC_PROVIDER_NAME: await branding.getWorkspaceName(),
     };
 
     const entry = catalog.get(app.id);
     if (entry.publicClientLoginRedirectUri) env.CLOUDRON_OIDC_PUBLIC_CLIENT_ID = `${app.id}-oidc-public`;
 
-    return { ...env, ...entry.env({ env, dataDir, domain }) };
+    return { ...await apps.getEnv(app.id), ...env, ...entry.env({ env, dataDir, domain }) };
 }
 
 async function buildConfig() {

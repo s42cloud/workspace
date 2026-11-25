@@ -1,7 +1,8 @@
 # hub
 
 The s42 workspace in one container: the hub (dashboard, setup wizard, admin settings), the OpenID provider that is
-the user database of all apps, and the apps themselves (chat, collab, cubby as Drive, contacts, calendar) behind caddy.
+the user database of all apps, and the apps themselves (chat, collab, cubby as Drive, contacts, calendar, assistant)
+behind caddy.
 
 Sibling s42 apps live in `../`. Shared Vue UI is `@cloudron/pankow` (source: `../../utils/pankow`). The apps use
 `@cloudron/tegel` (source: `../../utils/tegel`) and expect the Cloudron addon env (oidc, scim, app bridge). The OpenID
@@ -18,7 +19,7 @@ Processes in the container (`src/supervisor.js` starts them, tini is PID 1):
 | supervisor | root | unix socket `/run/s42/supervisor.sock` | writes `/etc/hosts`, loads the caddy config, (re)starts the apps, keeps logs in `/data/logs` |
 | caddy | s42-caddy | 80, 443 (published) | vhosts, Let's Encrypt certificates (HTTP-01) |
 | hub (`src/server.js`) | s42-hub | 3000 hub, 3001 OpenID, 3002 SCIM, 3100+ app bridges | owns all state in `/data/hub/hub.db` (SQLite) |
-| apps | s42-<id> | 4001-4005 | `/data/apps/<id>` as `APP_DATA_DIR`, code in `/opt/s42/apps/<id>` |
+| apps | s42-<id> | 4001-4006 | `/data/apps/<id>` as `APP_DATA_DIR`, code in `/opt/s42/apps/<id>` |
 
 The hub owns the configuration and sends it to the supervisor (`src/runtime.js`, `PUT /config`) at startup and when the
 domain or the enabled apps change. The supervisor keeps no state.
@@ -35,7 +36,10 @@ session for the apps. Without a domain `POST /api/auth/login` checks the passwor
 App integration (`src/catalog.js`, `src/runtime.js`): each app gets the env the Cloudron addons would set
 (`CLOUDRON_OIDC_*`, `CLOUDRON_SCIM_*`, `CLOUDRON_APP_BRIDGE_ORIGIN`, `CLOUDRON_APP_ORIGIN`, ...) plus `PORT` and
 `APP_DATA_DIR`. The app bridge identifies the calling app by the port it connects to (`src/appbridge.js`). The apps
-reach `https://hub.<domain>` through `/etc/hosts` entries to 127.0.0.1. There is no outgoing mail yet.
+reach `https://hub.<domain>` through `/etc/hosts` entries to 127.0.0.1. `/default-app/<type>` of the bridge answers with
+the app of that `kinds` entry in the catalog. Admins set extra env vars per app (assistant needs `DEEPSEEK_API_KEY`) on
+the Apps page; they are stored in the hub and the platform env wins over them. Apps read the profile from
+`GET /api/v1/profile` on the hub with the user's access token. There is no outgoing mail yet.
 
 ## Develop
 
@@ -57,6 +61,10 @@ docker run -d --name s42 -p 80:80 -p 443:443 -v s42-data:/data s42
 
 The apps are built from GitLab archives of `<APP>_REF` (branch or tag, default `main`), see the Dockerfile.
 `scripts/pack-local.sh` packs the sibling checkouts into `apps-local/` to build those instead.
+Each app's own Dockerfile stays the source of its system dependencies: `scripts/dockerfile.mjs` reads the
+`apt-get install` packages of every app (installed in the final image) and the `ARG` defaults, which give the versions
+of the craft editors (gridcraft, wordcraft, deckcraft) that `scripts/build-app.sh` downloads into cubby's frontend.
+Other steps of an app Dockerfile (custom RUN commands) are not picked up and need a case in `build-app.sh`.
 `TEGEL_REF` (default `main`) replaces the npm tegel in the apps until a release has `APP_DATA_DIR`.
 
 To test the domain mode on one machine, run with `-e S42_TLS=internal` and the domain `s42.localhost`: caddy issues the

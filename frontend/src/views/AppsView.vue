@@ -15,6 +15,54 @@ const apps = ref([]);
 const logsDialog = useTemplateRef('logsDialog');
 const logsTitle = ref('');
 const logsText = ref('');
+const envDialog = useTemplateRef('envDialog');
+const envApp = ref(null);
+const envText = ref('');
+const envBusy = ref(false);
+const envError = ref('');
+
+// KEY=value per line, # starts a comment
+function parseEnv(text) {
+  const env = {};
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const index = line.indexOf('=');
+    if (index < 1) throw new Error(`Not KEY=value: ${line}`);
+    env[line.slice(0, index).trim()] = line.slice(index + 1).trim();
+  }
+  return env;
+}
+
+async function onEnv(app) {
+  envApp.value = app;
+  envError.value = '';
+  envText.value = '';
+  envDialog.value.open();
+  const result = await get(`/api/admin/apps/${app.id}/env`);
+  if (!result.ok) return envError.value = result.message || 'Could not load the environment';
+  envText.value = Object.entries(result.body.env).map(([ name, value ]) => `${name}=${value}`).join('\n');
+}
+
+async function onEnvSave() {
+  let env;
+  try {
+    env = parseEnv(envText.value);
+  } catch (error) {
+    envError.value = error.message;
+    return;
+  }
+
+  envBusy.value = true;
+  envError.value = '';
+  const result = await post(`/api/admin/apps/${envApp.value.id}/env`, { env });
+  envBusy.value = false;
+  if (!result.ok) return envError.value = result.message || 'Could not save the environment';
+
+  envDialog.value.close();
+  notify({ type: 'success', text: `${envApp.value.label} restarts with the new environment` });
+  await refresh();
+}
 let timer = null;
 
 const STATE_LABELS = { running: 'Running', backoff: 'Restarting after a crash', stopping: 'Stopping', stopped: 'Stopped' };
@@ -73,6 +121,14 @@ onUnmounted(() => clearInterval(timer));
       <pre class="logs">{{ logsText }}</pre>
     </Dialog>
 
+    <Dialog ref="envDialog" :title="envApp ? `${envApp.label} environment` : ''"
+      confirm-label="Save and restart" :confirm-busy="envBusy" :confirm-active="!envBusy"
+      reject-label="Cancel" reject-style="secondary" @confirm="onEnvSave">
+      <p class="text-muted">Extra env vars for the app, one <code>NAME=value</code> per line. Lines starting with # are ignored.</p>
+      <textarea v-model="envText" class="env-text" rows="8" spellcheck="false" :placeholder="envApp?.envHint || 'NAME=value'"></textarea>
+      <div v-if="envError" class="error-label">{{ envError }}</div>
+    </Dialog>
+
     <Section>
       <template #header-title>
         <span class="settings-page-title">
@@ -97,6 +153,7 @@ onUnmounted(() => clearInterval(timer));
           <div class="text-muted">{{ app.subdomain }} · {{ stateLabel(app) }}</div>
         </FormGroup>
         <div class="app-actions">
+          <Button tool plain secondary icon="fa-solid fa-sliders" title="Environment" @click="onEnv(app)" />
           <Button tool plain secondary icon="fa-solid fa-align-left" title="Logs" @click="onLogs(app.id, app.label)" />
           <Button tool plain secondary icon="fa-solid fa-rotate-right" title="Restart" :disabled="!app.enabled || !app.process" @click="onRestart(app)" />
           <Switch :model-value="app.enabled" @update:model-value="value => onToggle(app, value)" />
@@ -117,6 +174,18 @@ onUnmounted(() => clearInterval(timer));
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.env-text {
+  width: min(560px, 80vw);
+  box-sizing: border-box;
+  font-family: monospace;
+  font-size: 13px;
+  padding: 8px;
+  border: 1px solid var(--pankow-input-border-color);
+  border-radius: var(--pankow-border-radius);
+  background: transparent;
+  color: inherit;
 }
 
 .logs {

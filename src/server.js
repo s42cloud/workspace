@@ -13,6 +13,8 @@ import express from 'express';
 import fs from 'node:fs';
 import hubauth from './hubauth.js';
 import logger from './logger.js';
+import { accessTokens } from './oidc/records.js';
+import oidcClients from './oidcclients.js';
 import oidcServer from './oidcserver.js';
 import path from 'node:path';
 import paths from './paths.js';
@@ -116,7 +118,7 @@ function iconFile(appId) {
 // fragment, which never reaches a server or a log
 const FIRST_LOGIN_PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Signing in</title></head><body><script>
 var token = decodeURIComponent(window.location.hash.slice(1));
-if (token) localStorage.cloudronFirstTimeToken = token;
+if (token) localStorage.s42FirstTimeToken = token;
 window.location.replace('/auth/login');
 </script></body></html>`;
 
@@ -141,6 +143,24 @@ function createApp(secret) {
         res.set('Cache-Control', 'public, max-age=300');
         if (!avatar) return res.type('image/png').sendFile(path.join(paths.CODE_DIR, 'src', 'avatar.png'));
         res.type(avatar.contentType).send(avatar.buffer);
+    }));
+
+    // the profile for apps, with the user's access token of the app (or one exchanged for the hub) as bearer
+    app.get('/api/v1/profile', handler(async function (req, res) {
+        const [ scheme, token ] = (req.headers.authorization || '').split(' ');
+        if (!/^Bearer$/i.test(scheme) || !token) throw new HttpError(401, 'Token required');
+
+        let username = null;
+        const accessToken = await accessTokens.find(token);
+        // login tokens of the hub client are the one-time tokens of the setup, not credentials for this
+        if (accessToken && accessToken.clientId !== oidcClients.ID_HUB) username = accessToken.accountId;
+        if (!username) username = (await oidcServer.verifyAccessToken(token, await dashboard.getOrigin()))?.username || null;
+
+        const user = username ? await users.getByUsername(username) : null;
+        if (!user || !user.active) throw new HttpError(401, 'Invalid token');
+
+        const { id, email, fallbackEmail, displayName, role, hasAvatar, totpEnabled } = users.removePrivateFields(user);
+        res.json({ id, username: user.username, email, fallbackEmail, displayName, role, hasAvatar, twoFactorAuthenticationEnabled: totpEnabled, source: '' });
     }));
 
     app.get('/api/apps/:id/icon', function (req, res) {

@@ -143,7 +143,7 @@ function demoLoginNote() {
     return `This is a demo. Username and password is "${constants.DEMO_USERNAME}"`;
 }
 
-// name and icon of the client the user logs into. the cloudron itself if the client is not an app
+// name and icon of the client the user logs into. the workspace itself if the client is not an app
 async function brandingFor(app) {
     assert(app === null || typeof app === 'object');
 
@@ -159,7 +159,7 @@ async function loginPage({ client, app, urls }) {
     assert.strictEqual(typeof client, 'object');
     assert.strictEqual(typeof urls, 'object');
 
-    const name = app ? (app.label || app.subdomain || app.fqdn) : (client.name || await branding.getCloudronName());
+    const name = app ? (app.label || app.subdomain || app.fqdn) : (client.name || await branding.getWorkspaceName());
     return ejs.render(TEMPLATE_LOGIN, { ...await brandingFor(app), ...urls, name, note: demoLoginNote() });
 }
 
@@ -180,7 +180,7 @@ async function errorPage(errorMessage) {
 
     return ejs.render(TEMPLATE_ERROR, {
         iconUrl: '/icon.svg',
-        name: await branding.getCloudronName(),
+        name: await branding.getWorkspaceName(),
         errorMessage,
         footer: await branding.renderFooter(),
         language: await settings.get(settings.LANGUAGE_KEY),
@@ -190,15 +190,15 @@ async function errorPage(errorMessage) {
 
 // the device flow pages. the form html comes from oidc/device.js
 async function deviceInput({ message, form }) {
-    return ejs.render(TEMPLATE_DEVICE_INPUT, { name: await branding.getCloudronName(), message, form, customCssUrl: branding.getCustomCssUrl() });
+    return ejs.render(TEMPLATE_DEVICE_INPUT, { name: await branding.getWorkspaceName(), message, form, customCssUrl: branding.getCustomCssUrl() });
 }
 
 async function deviceConfirm({ clientName, userCode, form }) {
-    return ejs.render(TEMPLATE_DEVICE_CONFIRM, { name: await branding.getCloudronName(), clientName, userCode, form, customCssUrl: branding.getCustomCssUrl() });
+    return ejs.render(TEMPLATE_DEVICE_CONFIRM, { name: await branding.getWorkspaceName(), clientName, userCode, form, customCssUrl: branding.getCustomCssUrl() });
 }
 
 async function deviceSuccess() {
-    return ejs.render(TEMPLATE_DEVICE_SUCCESS, { name: await branding.getCloudronName(), customCssUrl: branding.getCustomCssUrl() });
+    return ejs.render(TEMPLATE_DEVICE_SUCCESS, { name: await branding.getWorkspaceName(), customCssUrl: branding.getCustomCssUrl() });
 }
 
 const pages = {

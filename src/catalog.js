@@ -3,6 +3,8 @@
 // /data/apps/<id>, which the app sees as APP_DATA_DIR. The reverse proxy serves it on <subdomain>.<domain>.
 //
 // The env of an app is the Cloudron addon env (oidc, scim, app bridge) plus what its start.sh used to export.
+// Admins can add env vars (API keys) to an app on its admin page (apps.setEnv()).
+// kinds are the types other apps ask the app bridge for (/default-app/<type>).
 
 const CATALOG = [
     {
@@ -30,6 +32,7 @@ const CATALOG = [
         title: 'Drive',
         manifestId: 'io.cloudron.cubby',
         subdomain: 'drive',
+        kinds: [ 'files' ],
         port: 4003,
         loginRedirectUri: '/auth/callback',
         publicClientLoginRedirectUri: 'io.cloudron.cubby://auth/callback',
@@ -51,6 +54,7 @@ const CATALOG = [
         subdomain: 'contacts',
         port: 4004,
         loginRedirectUri: '/auth/callback',
+        kinds: [ 'contacts' ],
         command: [ 'node', 'src/server.js' ],
         env: ({ dataDir }) => ({ CONTACTS_DB_PATH: `${dataDir}/contacts.db` }),
     },
@@ -61,8 +65,21 @@ const CATALOG = [
         subdomain: 'calendar',
         port: 4005,
         loginRedirectUri: '/auth/callback',
+        kinds: [ 'calendar' ],
         command: [ 'node', 'src/server.js' ],
         env: ({ dataDir, domain }) => ({ CALENDAR_DB_PATH: `${dataDir}/calendar.db`, CONTACTS_ORIGIN: `https://contacts.${domain}` }),
+    },
+    {
+        id: 'assistant',
+        title: 'Assistant',
+        manifestId: 'io.cloudron.assistant',
+        subdomain: 'assistant',
+        port: 4006,
+        loginRedirectUri: '/auth/callback',
+        command: [ 'node', 'src/server.js' ],
+        envHint: 'DEEPSEEK_API_KEY=...',
+        // needs DEEPSEEK_API_KEY (optionally DEEPSEEK_MODEL, DEEPSEEK_BASE_URL), set by an admin on the apps page
+        env: ({ dataDir }) => ({ CONVERSATIONS_DIR: `${dataDir}/conversations` }),
     },
 ];
 

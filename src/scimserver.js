@@ -339,7 +339,7 @@ async function getServiceProviderConfig(req, res, next) {
 
     const config = {
         schemas: [SCIM_SCHEMAS.SERVICE_PROVIDER_CONFIG],
-        documentationUri: 'https://docs.cloudron.io',
+        documentationUri: 'https://git.cloudron.io/s42/hub',
         patch: { supported: false },
         bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
         filter: { supported: true, maxResults: 100 },
@@ -350,7 +350,7 @@ async function getServiceProviderConfig(req, res, next) {
             {
                 type: 'oauthbearertoken',
                 name: 'OAuth Bearer Token',
-                description: 'Authentication using bearer token provided by Cloudron',
+                description: 'Authentication using the bearer token the hub provides to each app',
                 specUri: 'https://tools.ietf.org/html/rfc6750',
                 primary: true
             }
@@ -488,7 +488,7 @@ async function getSchemas(req, res, next) {
                     name: 'roles',
                     type: 'complex',
                     multiValued: true,
-                    description: 'Roles for the user. admin is set for Cloudron admins and app operators',
+                    description: 'Roles for the user. admin is set for workspace admins',
                     required: false,
                     mutability: 'readOnly',
                     returned: 'default',

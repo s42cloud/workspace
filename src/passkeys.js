@@ -119,7 +119,7 @@ async function getRpInfo() {
 
     return {
         rpId: fqdn,
-        rpName: await branding.getCloudronName(),
+        rpName: await branding.getWorkspaceName(),
         origin: `https://${fqdn}`
     };
 }
