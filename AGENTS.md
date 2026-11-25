@@ -1,6 +1,6 @@
 # hub
 
-The s42 workspace in one container: the hub (dashboard, setup wizard, admin settings), the OpenID provider that is
+The s42 workspace in one container, next to MySQL and the mail server (`compose.yaml`): the hub (dashboard, setup wizard, admin settings), the OpenID provider that is
 the user database of all apps, and the apps themselves (chat, collab, cubby as Drive, contacts, calendar, assistant,
 mail) behind caddy.
 
@@ -42,7 +42,7 @@ App integration (`src/catalog.js`, `src/runtime.js`): each app gets the env the 
 reach `https://hub.<domain>` through `/etc/hosts` entries to 127.0.0.1. `/default-app/<type>` of the bridge answers with
 the app of that `kinds` entry in the catalog. Admins set extra env vars per app (assistant needs `DEEPSEEK_API_KEY`) on
 the Apps page; they are stored in the hub and the platform env wins over them. Apps read the profile from
-`GET /api/v1/profile` on the hub with the user's access token. There is no outgoing mail yet.
+`GET /api/v1/profile` on the hub with the user's access token. The hub itself sends no mail yet.
 
 ## Develop
 
@@ -59,9 +59,21 @@ This runs the hub without supervisor, caddy or apps (`runtime.apply()` logs "dev
 ## Build
 
 ```bash
-docker build -t s42 .
-docker run -d --name s42 -p 80:80 -p 443:443 -v s42-data:/data s42
+docker compose up -d --build
 ```
+
+`compose.yaml` runs three containers: `mysql` (the hub state), `s42` (this image) and `mail`, the mail server
+(haraka, dovecot). The hub tells the mail server about the domain and the mailboxes (`src/mail.js`): every user with a
+username has `<username>@<domain>`, created and removed through the REST API of the mail server (`http://mail:3000`).
+The mail server name is `hub.<domain>`. It reads the mail tables and settings from MySQL over the shared socket and
+checks IMAP, SMTP and Sieve logins at `/verify-email` of the hub, which it calls at `172.18.0.1:3006` (the network
+gateway, where the hub port is published). The supervisor writes its `/etc/mail` (volume `mail-config`): the tokens,
+the DH parameters and the certificate of `hub.<domain>` from caddy. The mail container waits for the certificate, so it
+starts once the domain is set. It reads the certificate only at start: after a renewal, `docker compose restart mail`.
+The webmail app gets `CLOUDRON_EMAIL_*` and logs in with the user's access token exchanged for the mail server.
+
+If another docker network already uses 172.18.0.0/16, attach the stack to it with an override file that sets
+`networks.default` to that network as `external`.
 
 The apps are built from GitLab archives of `<APP>_REF` (branch or tag, default `main`), see the Dockerfile.
 `scripts/pack-local.sh` packs the sibling checkouts into `apps-local/` to build those instead.
@@ -71,11 +83,12 @@ of the craft editors (gridcraft, wordcraft, deckcraft) that `scripts/build-app.s
 Other steps of an app Dockerfile (custom RUN commands) are not picked up and need a case in `build-app.sh`.
 The apps need `@cloudron/tegel` 2.7.1 or later, which reads `APP_DATA_DIR`.
 
-To test the domain mode on one machine, run with `-e S42_TLS=internal` and the domain `s42.localhost`: caddy issues the
+To test the domain mode on one machine, run with `S42_TLS=internal docker compose up -d` and the domain `s42.localhost`: caddy issues the
 certificates from its own CA, which the processes in the container trust (`/run/s42/local-ca.crt`). `*.localhost`
-resolves to the machine without DNS. Browsers warn about that CA unless you import it (`docker cp s42:/run/s42/local-ca.crt .`).
+resolves to the machine without DNS. Browsers warn about that CA unless you import it (`docker compose cp s42:/run/s42/local-ca.crt .`).
 
-Inside the container: `s42 status`, `s42 logs <hub|caddy|app id> [lines]`, `s42 reset-domain`.
+Inside the s42 container (`docker compose exec s42 bash`): `s42 status`, `s42 logs <hub|caddy|app id> [lines]`,
+`s42 reset-domain`. The mail server logs: `docker compose logs mail`.
 
 ## Code style
 

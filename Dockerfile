@@ -1,7 +1,6 @@
 # s42 workspace in one container: the hub (dashboard, setup wizard, OpenID provider), the apps and caddy.
 #
-#   docker build -t s42 .
-#   docker run -d --name s42 -p 80:80 -p 443:443 -v s42-data:/data s42
+#   docker compose up -d --build    (with MySQL and the mail server, see compose.yaml)
 #
 # Each app is built from a GitLab archive of its <APP>_REF, a branch or a tag. Pin tags here once the apps have them.
 # scripts/pack-local.sh builds from the sibling checkouts instead (apps-local/).

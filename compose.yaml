@@ -1,0 +1,85 @@
+# s42 with its database and the mail server: docker compose up -d
+#
+# mysql holds the hub state, which the mail server reads too. The mail server reaches MySQL by its socket and checks
+# logins at 172.18.0.1:3006, the gateway of the network below, where the hub is published. It starts once the hub has a
+# domain and the certificate of hub.<domain>, which is also the mail server name (see src/mail.js).
+
+name: s42
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - mysqld-run:/var/run/mysqld
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-ppassword", "--silent" ]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  s42:
+    build: .
+    image: s42
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      S42_MYSQL_HOST: mysql
+      S42_MYSQL_PASSWORD: password
+      S42_MAIL_ORIGIN: http://mail:3000
+      S42_TLS: ${S42_TLS:-acme}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "172.18.0.1:3006:3006"
+    volumes:
+      - s42-data:/data
+      - mail-config:/data/mail-config
+
+  mail:
+    image: registry.docker.com/cloudron/mail:4.7.0@sha256:2afe9c3732f7647e97759699e22ccae42985e85bb06c0521b9743fe54f3dcaf7
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      CLOUDRON_MEMORY_LIMIT: ${S42_MAIL_MEMORY_LIMIT:-536870912}
+      LOGLEVEL: info
+    # the tokens come from the hub (env), the certificate once the domain is set
+    command:
+      - /bin/bash
+      - -c
+      - |
+        until [[ -f /etc/mail/env && -f /etc/mail/tls_cert.pem ]]; do echo 'waiting for the domain and certificate of the hub'; sleep 10; done
+        set -a; source /etc/mail/env; set +a
+        exec /app/code/start.sh
+    ports:
+      - "25:2587"
+      - "587:2587"
+      - "465:2465"
+      - "993:9993"
+      - "995:9995"
+      - "4190:4190"
+    volumes:
+      - mail-data:/app/data
+      - mail-config:/etc/mail:ro
+      - mysqld-run:/run/mysqld
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.18.0.0/16
+          gateway: 172.18.0.1
+
+volumes:
+  mysql-data:
+  mysqld-run:
+  s42-data:
+  mail-config:
+  mail-data:
