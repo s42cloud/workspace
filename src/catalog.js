@@ -78,8 +78,8 @@ const CATALOG = [
         port: 4006,
         loginRedirectUri: '/auth/callback',
         command: [ 'node', 'src/server.js' ],
-        envHint: 'DEEPSEEK_API_KEY=...',
-        // needs DEEPSEEK_API_KEY (optionally DEEPSEEK_MODEL, DEEPSEEK_BASE_URL), set by an admin on the apps page
+        // the AI providers and models are set up by an admin in the assistant itself (AI settings). DEEPSEEK_API_KEY
+        // (optionally DEEPSEEK_MODEL, DEEPSEEK_BASE_URL) on the apps page still works when nothing is set up there
         env: ({ dataDir }) => ({ CONVERSATIONS_DIR: `${dataDir}/conversations` }),
     },
     {
