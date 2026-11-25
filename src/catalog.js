@@ -4,7 +4,8 @@
 //
 // The env of an app is the Cloudron addon env (oidc, scim, app bridge) plus what its start.sh used to export.
 // Admins can add env vars (API keys) to an app on its admin page (apps.setEnv()).
-// kinds are the types other apps ask the app bridge for (/default-app/<type>).
+// kinds are the types other apps ask the app bridge for (/default-app/<type>). Every app also gets <APP ID>_ORIGIN
+// of the other enabled apps (src/runtime.js).
 
 const CATALOG = [
     {
@@ -67,7 +68,7 @@ const CATALOG = [
         loginRedirectUri: '/auth/callback',
         kinds: [ 'calendar' ],
         command: [ 'node', 'src/server.js' ],
-        env: ({ dataDir, domain }) => ({ CALENDAR_DB_PATH: `${dataDir}/calendar.db`, CONTACTS_ORIGIN: `https://contacts.${domain}` }),
+        env: ({ dataDir }) => ({ CALENDAR_DB_PATH: `${dataDir}/calendar.db` }),
     },
     {
         id: 'assistant',

@@ -45,6 +45,12 @@ async function appEnv(app, domain) {
         CLOUDRON_OIDC_PROVIDER_NAME: await branding.getWorkspaceName(),
     };
 
+    // where the other apps are, as <APP ID>_ORIGIN (CALENDAR_ORIGIN, CUBBY_ORIGIN, ...). apps guess these from the
+    // issuer otherwise, which assumes the Cloudron dashboard name (my.<domain>)
+    for (const other of await apps.list()) {
+        if (other.enabled && other.id !== app.id) env[`${other.id.toUpperCase()}_ORIGIN`] = other.origin;
+    }
+
     const entry = catalog.get(app.id);
     if (entry.publicClientLoginRedirectUri) env.CLOUDRON_OIDC_PUBLIC_CLIENT_ID = `${app.id}-oidc-public`;
 
