@@ -14,7 +14,7 @@
         "build": "cd frontend && npm install && npm run build",
         "dev:frontend": "cd frontend && npm run dev"
     },
-    "license": "UNLICENSED",
+    "license": "AGPL-3.0-or-later",
     "dependencies": {
         "@cloudron/connect-lastmile": "^3.0.0",
         "@cloudron/safetydance": "^3.2.0",
