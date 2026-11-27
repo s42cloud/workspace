@@ -4,8 +4,9 @@
 #   build-app.sh <id> <git ref>
 # The source is apps-local/<id>.tar.gz from the build context if it exists (scripts/pack-local.sh),
 # otherwise the GitLab archive of <ref>, which can be a branch or a tag.
-# The app's own Dockerfile stays the source of its system packages (written to .s42-packages for the final image) and of
-# the versions of what it downloads (the craft editors of cubby).
+# The app's scripts/build.sh builds the production tree in place. The app's Dockerfile calls the same script, so the app
+# image and this workspace image build the app the same way. The Dockerfile stays the source of the apt packages (written
+# to .s42-packages for the final image) and of the ARG defaults (versions) that the script reads.
 
 set -eu
 
@@ -33,55 +34,29 @@ fi
 
 cd "${dest}"
 
+if [[ ! -f Dockerfile ]]; then
+    echo "error: ${id} has no Dockerfile (ref ${ref})" >&2
+    exit 1
+fi
+if [[ ! -f scripts/build.sh ]]; then
+    echo "error: ${id} has no scripts/build.sh (ref ${ref})" >&2
+    exit 1
+fi
+
 # the apt packages the app's Dockerfile installs. the final image installs those of all apps
-if [[ -f Dockerfile ]]; then node /build/dockerfile.mjs Dockerfile packages > .s42-packages; else : > .s42-packages; fi
+node /build/dockerfile.mjs Dockerfile packages > .s42-packages
 
-dockerfile_arg() { # <name>. default of an ARG in the app's Dockerfile
-    node /build/dockerfile.mjs Dockerfile args | sed -n "s/^$1=//p" | head -n1
-}
-
-# the web builds of the craft editors (gridcraft, wordcraft, deckcraft) cubby embeds, at the versions of its Dockerfile
-fetch_crafts() {
-    local arg name version
-    for arg in $(node /build/dockerfile.mjs Dockerfile args | sed -n 's/^\([A-Z]*CRAFT\)_VERSION=.*/\1/p'); do
-        name="$(echo "${arg}" | tr '[:upper:]' '[:lower:]')"
-        version="$(dockerfile_arg "${arg}_VERSION")"
-        echo "==> Downloading ${name} ${version}"
-        curl --fail --silent --show-error --location -o "/tmp/${name}.zip" "https://github.com/storytold/${name}/releases/download/v${version}/${name}-web-${version}.zip"
-        rm -rf "/tmp/${name}" "frontend/public/${name}" && mkdir -p "frontend/public/${name}"
-        unzip -q "/tmp/${name}.zip" -d "/tmp/${name}"
-        mv "/tmp/${name}/${name}-web-${version}"/* "frontend/public/${name}/"
-        rm -rf "/tmp/${name}" "/tmp/${name}.zip"
-    done
-}
-
-npm_install() { # [--omit=dev]
-    if [[ -f package-lock.json ]]; then npm ci --no-audit --no-fund "$@"; else npm install --no-audit --no-fund "$@"; fi
-}
+# the Dockerfile ARG defaults are the versions the app builds with. scripts/build.sh reads them from the environment,
+# just like a RUN in the app's Dockerfile does
+args="$(node /build/dockerfile.mjs Dockerfile args)"
+while IFS= read -r arg; do
+    if [[ -n "${arg}" ]]; then
+        export "${arg}"
+    fi
+done <<< "${args}"
 
 echo "==> Building ${id}"
-case "${id}" in
-    chat|collab)
-        npm_install
-        npm run build
-        npm prune --omit=dev --no-audit --no-fund
-        ;;
-    cubby)
-        fetch_crafts
-        npm_install --omit=dev
-        (cd frontend && npm_install && NODE_OPTIONS="--max-old-space-size=4096" npm run build)
-        rm -rf frontend/node_modules
-        ;;
-    contacts|calendar|assistant|mail)
-        (cd frontend && npm_install && npm run build)
-        rm -rf frontend/node_modules
-        npm_install --omit=dev
-        ;;
-    *)
-        echo "unknown app ${id}"
-        exit 1
-        ;;
-esac
+bash scripts/build.sh
 
-rm -rf .git test tests screenshots
+rm -rf .git test tests screenshots frontend/node_modules
 echo "==> Built ${id}"

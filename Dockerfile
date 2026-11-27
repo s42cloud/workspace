@@ -3,6 +3,7 @@
 #   docker compose up -d --build    (with MySQL and the mail server, see compose.yaml)
 #
 # Each app is built from a GitLab archive of its <APP>_REF, a branch or a tag. Pin tags here once the apps have them.
+# scripts/build-app.sh runs the app's scripts/build.sh, the same build its own Dockerfile uses.
 # scripts/pack-local.sh builds from the sibling checkouts instead (apps-local/).
 
 ARG NODE_BASE=cloudron/node-base:24-20261021@sha256:7435d8aca138ce01cfca4cd7ec05683223b8f5d7198c9abdaaefa1b6ba14b4c6

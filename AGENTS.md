@@ -77,10 +77,11 @@ If another docker network already uses 172.18.0.0/16, attach the stack to it wit
 
 The apps are built from GitLab archives of `<APP>_REF` (branch or tag, default `main`), see the Dockerfile.
 `scripts/pack-local.sh` packs the sibling checkouts into `apps-local/` to build those instead.
-Each app's own Dockerfile stays the source of its system dependencies: `scripts/dockerfile.mjs` reads the
-`apt-get install` packages of every app (installed in the final image) and the `ARG` defaults, which give the versions
-of the craft editors (gridcraft, wordcraft, deckcraft) that `scripts/build-app.sh` downloads into cubby's frontend.
-Other steps of an app Dockerfile (custom RUN commands) are not picked up and need a case in `build-app.sh`.
+Each app's `scripts/build.sh` builds its production tree in place. The app's Dockerfile and `scripts/build-app.sh` both
+call it, so the app image and the workspace image build the app the same way; an app without that script cannot be built
+here. The app's own Dockerfile stays the source of its system dependencies and versions: `scripts/dockerfile.mjs` reads
+the `apt-get install` packages (installed in the final image) and the `ARG` defaults, which `build-app.sh` exports to the
+script (the craft editor versions of cubby, for example). Every app keeps its `package-lock.json`; the scripts use `npm ci`.
 The apps need `@cloudron/tegel` 2.7.1 or later, which reads `APP_DATA_DIR`.
 
 To test the domain mode on one machine, run with `S42_TLS=internal docker compose up -d` and the domain `s42.localhost`: caddy issues the
