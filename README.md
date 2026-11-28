@@ -86,6 +86,8 @@ docker compose exec s42 s42 restart workspace
 docker compose exec s42 s42 restart chat
 ```
 
+`S42_DEV_VITE_PORTS` only selects which app frontends get Vite hot reload; apps not listed serve their built frontend through their own backend. Every app backend runs from the sibling checkout mounted at `/opt/s42/apps/<id>` (the copy built into the image is hidden by the mount), so backend edits are visible in the container immediately. The process does not watch files, so restart the app (`docker compose exec s42 s42 restart chat`) to activate them. Ordinary backend changes need no image rebuild; run `npm install` in the checkout after adding a dependency, and rebuild the image only for new system packages.
+
 ## Backups
 
 All state lives in the volumes listed above. Stop the stack with `docker compose stop`, back up the volumes (or dump the MySQL database), then start it again with `docker compose start`.
