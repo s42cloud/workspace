@@ -61,12 +61,16 @@ development database and `.data`.
 http://localhost:3000 with the username and password login. Frontend hot reload (`npm run dev:frontend`) proxies `/api` and
 `/auth` to port 3000.
 
+`./develop.sh --full` starts the compose stack, including `compose.dev.yaml` and `compose.local.yaml` when present.
+`./develop.sh --clear` removes the compose stack, its volumes, the built `s42` image, the workspace-only dev MySQL and
+`.data`; `./develop.sh --clear --full` clears first and then starts the full stack.
+
 ### Develop with the apps
 
 The apps and the workspace from the sibling checkouts run in the compose stack, with the real supervisor, caddy and mail server:
 
 ```bash
-S42_DEV_VITE_PORTS=chat:5174,calendar:5178 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+S42_DEV_VITE_PORTS=chat:5174,calendar:5178 ./develop.sh --full
 # open http://localhost and set the domain s42.localhost in the wizard, then:
 docker compose cp s42:/run/s42/local-ca.crt .   # import it in the browser
 ```
@@ -119,7 +123,8 @@ starts once the domain is set. It reads the certificate only at start: after a r
 The webmail app gets `CLOUDRON_EMAIL_*` and logs in with the user's access token exchanged for the mail server.
 
 If another docker network already uses 172.18.0.0/16, attach the stack to it with an override file that sets
-`networks.default` to that network as `external`, then add the file with `-f`:
+`networks.default` to that network as `external`. `develop.sh --full` includes `compose.local.yaml` automatically when it
+exists; with plain compose add it with `-f`:
 
 ```yaml
 # compose.local.yaml

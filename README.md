@@ -66,11 +66,17 @@ To go back to IP mode (for example to change the domain), run `docker compose ex
 npm run dev:frontend   # second terminal
 
 # full stack: https://hub.s42.localhost
-# once: ./develop.sh (workspace deps/build), npm install in each ../<app> checkout
-# network pool taken: add -f compose.local.yaml (networks.default external: cloudron)
+# once: npm install in each ../<app> checkout
 S42_DEV_VITE_PORTS=chat:5174 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+# network pool taken: add -f compose.local.yaml
+# shorthand (picks up compose.local.yaml):
+S42_DEV_VITE_PORTS=chat:5174 ./develop.sh --full
 # open http://localhost, set domain s42.localhost in the wizard
 docker compose cp s42:/run/s42/local-ca.crt .   # import it in the browser
+
+# clear the local stack (compose volumes, built image, dev data)
+./develop.sh --clear
+./develop.sh --clear --full
 
 # no /etc/hosts needed for *.localhost; if yours does not resolve:
 # 127.0.0.1 hub.s42.localhost chat.s42.localhost collab.s42.localhost drive.s42.localhost contacts.s42.localhost calendar.s42.localhost assistant.s42.localhost mail.s42.localhost
