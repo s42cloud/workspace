@@ -5,8 +5,19 @@ import constants from './constants.js';
 // which needs the wildcard A record), and port 80 redirects to https. Requests to the IP still reach the hub, so that the
 // setup page can wait there until the certificate of hub.<domain> is ready.
 
-function upstream(port) {
-    return { handler: 'reverse_proxy', upstreams: [ { dial: `127.0.0.1:${port}` } ] };
+// local development: app id -> Vite port on the host (S42_DEV_VITE_PORTS=chat:5174,...). The app host then goes to
+// the Vite dev server, which proxies /api, /auth and its WebSockets to the app process.
+function devVitePorts() {
+    const ports = new Map();
+    for (const entry of (process.env.S42_DEV_VITE_PORTS || '').split(',')) {
+        const [ id, port ] = entry.split(':').map(s => s.trim());
+        if (id && Number(port)) ports.set(id, Number(port));
+    }
+    return ports;
+}
+
+function upstream(port, host = '127.0.0.1') {
+    return { handler: 'reverse_proxy', upstreams: [ { dial: `${host}:${port}` } ] };
 }
 
 function hubRoutes() {
@@ -16,7 +27,7 @@ function hubRoutes() {
     ];
 }
 
-// apps: [{ subdomain, port, enabled }]
+// apps: [{ id, subdomain, port, enabled }]
 // tls 'internal' issues certificates from the local CA of caddy instead of Let's Encrypt, for testing without public DNS
 function build({ domain, acmeEmail, apps, dataDir, tls = 'acme' }) {
     const config = {
@@ -38,10 +49,14 @@ function build({ domain, acmeEmail, apps, dataDir, tls = 'acme' }) {
     const hubHost = `${constants.HUB_SUBDOMAIN}.${domain}`;
     const enabledApps = apps.filter(app => app.enabled);
     const hosts = [ hubHost, ...enabledApps.map(app => `${app.subdomain}.${domain}`) ];
+    const vitePorts = devVitePorts();
 
     const routes = [
         { match: [ { host: [ hubHost ] } ], handle: [ { handler: 'subroute', routes: hubRoutes() } ], terminal: true },
-        ...enabledApps.map(app => ({ match: [ { host: [ `${app.subdomain}.${domain}` ] } ], handle: [ upstream(app.port) ], terminal: true })),
+        ...enabledApps.map(function (app) {
+            const vitePort = vitePorts.get(app.id);
+            return { match: [ { host: [ `${app.subdomain}.${domain}` ] } ], handle: [ vitePort ? upstream(vitePort, 'host.docker.internal') : upstream(app.port) ], terminal: true };
+        }),
     ];
 
     config.apps.http.servers.https = {

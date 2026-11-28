@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
 // Admin commands inside the container: docker exec -it <container> s42 <command>
-//   status             processes and their state
-//   logs <name> [n]    last n lines of hub, caddy or an app id
-//   reset-domain       forget the domain, so the hub is reachable on http://<server ip> again
+//   status                    processes and their state
+//   logs <name> [n]           last n lines of hub, caddy or an app id
+//   restart <hub|caddy|id>    restart the hub, caddy or an app
+//   reset-domain              forget the domain, so the hub is reachable on http://<server ip> again
 
 import database from './database.js';
 import settings from './settings.js';
@@ -25,6 +26,13 @@ async function main() {
         console.log(await supervisor.getLogs(name, Number(args[1]) || 200));
         break;
     }
+    case 'restart': {
+        if (!args[0]) throw new Error('usage: s42 restart <hub|caddy|app id>');
+        const name = [ 'hub', 'caddy' ].includes(args[0]) ? args[0] : `app-${args[0]}`;
+        await supervisor.restartProcess(name);
+        console.log(`${args[0]} restarted`);
+        break;
+    }
     case 'reset-domain': {
         await database.initialize();
         await settings.set(settings.DOMAIN_KEY, null);
@@ -34,7 +42,7 @@ async function main() {
         break;
     }
     default:
-        console.log('usage: s42 status | logs <name> [lines] | reset-domain');
+        console.log('usage: s42 status | logs <name> [lines] | restart <name> | reset-domain');
         process.exit(command ? 1 : 0);
     }
 }

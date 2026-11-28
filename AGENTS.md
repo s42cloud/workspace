@@ -61,6 +61,47 @@ development database and `.data`.
 http://localhost:3000 with the username and password login. Frontend hot reload (`npm run dev:frontend`) proxies `/api` and
 `/auth` to port 3000.
 
+### Develop with the apps
+
+The apps and the hub from the sibling checkouts run in the compose stack, with the real supervisor, caddy and mail server:
+
+```bash
+S42_DEV_VITE_PORTS=chat:5174,calendar:5178 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+# open http://localhost and set the domain s42.localhost in the wizard, then:
+docker compose cp s42:/run/s42/local-ca.crt .   # import it in the browser
+```
+
+`compose.dev.yaml` sets `S42_TLS=internal`, mounts the hub and the app checkouts over `/opt/s42/...` and publishes the app
+ports on 127.0.0.1 for the Vite dev servers. `*.localhost` resolves to loopback; if it does not, add the hub and app
+names to `/etc/hosts`.
+
+The hub is served from the mounted checkout: `src` changes need `docker compose exec s42 s42 restart hub`, `frontend`
+changes need `npm run build` in `frontend/`. The host checkouts need their dependencies (`npm install` in the hub, each
+app and the app's `frontend/` where it is a separate package); the app backends use the mounted checkout at runtime.
+`S42_DEV_VITE_PORTS` maps app ids to Vite ports; `src/caddy.js` then sends that app host to `host.docker.internal:<port>`
+instead of the app process. Only list apps whose Vite server runs.
+
+The app Vite configs read `VITE_API_PROXY` (default http://localhost:3000) as proxy target and `VITE_HMR_CLIENT_PORT`
+for the wss port. Run the Vite servers on the host:
+
+| app id | backend | Vite | directory |
+|---|---|---|---|
+| chat | 4001 | 5174 | app root |
+| collab | 4002 | 5175 | app root |
+| cubby | 4003 | 5176 | frontend/ |
+| contacts | 4004 | 5177 | frontend/ |
+| calendar | 4005 | 5178 | frontend/ |
+| assistant | 4006 | 5179 | frontend/ |
+| mail | 4007 | 5180 | frontend/ |
+
+```bash
+cd ../chat
+VITE_API_PROXY=http://127.0.0.1:4001 VITE_HMR_CLIENT_PORT=443 npm run dev -- --port 5174
+```
+
+The Vite proxy covers the app's frontend paths (`/api`, `/auth`, its WebSockets and app-specific routes). While an app is
+mapped to Vite, DAV/WebDAV and other backend-only paths are served by Vite; do not map the app when testing those.
+
 ## Build
 
 ```bash

@@ -202,10 +202,13 @@ async function start() {
 
     log(`start: ${gServers.length} bridges from port ${portFor(0)}`);
 
-    // the mail server container calls this at 172.18.0.1:3006 (compose.yaml publishes it there)
-    gMailAuthServer = http.createServer(createMailAuthApp());
-    await util.promisify(gMailAuthServer.listen.bind(gMailAuthServer))(constants.MAIL_AUTH_PORT, '0.0.0.0');
-    log(`start: mail logins on 0.0.0.0:${constants.MAIL_AUTH_PORT}`);
+    // the mail server container calls this at 172.18.0.1:3006 (compose.yaml publishes it there). local development
+    // has no mail server, and the port is taken by the compose stack
+    if (process.env.S42_DEV !== '1') {
+        gMailAuthServer = http.createServer(createMailAuthApp());
+        await util.promisify(gMailAuthServer.listen.bind(gMailAuthServer))(constants.MAIL_AUTH_PORT, '0.0.0.0');
+        log(`start: mail logins on 0.0.0.0:${constants.MAIL_AUTH_PORT}`);
+    }
 }
 
 async function stop() {

@@ -58,6 +58,34 @@ docker compose restart s42            # restart the workspace
 
 To go back to IP mode (for example to change the domain), run `docker compose exec s42 s42 reset-domain`. The hub is then reachable on `http://<server-ip>` again and the apps are stopped until a domain is set.
 
+## Development
+
+```bash
+# hub only: http://localhost:3000, hot reload http://localhost:5173
+./develop.sh
+npm run dev:frontend   # second terminal
+
+# full stack: https://hub.s42.localhost
+# once: ./develop.sh (hub deps/build), npm install in each ../<app> checkout
+S42_DEV_VITE_PORTS=chat:5174 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+# open http://localhost, set domain s42.localhost in the wizard
+docker compose cp s42:/run/s42/local-ca.crt .   # import it in the browser
+
+# no /etc/hosts needed for *.localhost; if yours does not resolve:
+# 127.0.0.1 hub.s42.localhost chat.s42.localhost collab.s42.localhost drive.s42.localhost contacts.s42.localhost calendar.s42.localhost assistant.s42.localhost mail.s42.localhost
+
+# app frontend hot reload: chat (backend 4001)
+cd ../chat
+VITE_API_PROXY=http://127.0.0.1:4001 VITE_HMR_CLIENT_PORT=443 npm run dev -- --port 5174
+
+# cubby 4003/5176, contacts 4004/5177, calendar 4005/5178, assistant 4006/5179, mail 4007/5180
+# chat/collab run Vite in the app dir; cubby/contacts/calendar/assistant/mail in frontend/
+
+# backend changes
+docker compose exec s42 s42 restart hub
+docker compose exec s42 s42 restart chat
+```
+
 ## Backups
 
 All state lives in the volumes listed above. Stop the stack with `docker compose stop`, back up the volumes (or dump the MySQL database), then start it again with `docker compose start`.

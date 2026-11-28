@@ -1,0 +1,31 @@
+# Local development with the apps from the sibling checkouts:
+#
+#   S42_DEV_VITE_PORTS=chat:5174 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+#
+# The mounts replace the built trees in the image. The app ports are published for the Vite dev servers on the host;
+# S42_DEV_VITE_PORTS routes an app host to its Vite server (host.docker.internal) instead of the app process.
+
+services:
+  s42:
+    environment:
+      S42_TLS: internal
+      S42_DEV_VITE_PORTS: ${S42_DEV_VITE_PORTS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/opt/s42/hub:ro
+      - ../chat:/opt/s42/apps/chat:ro
+      - ../collab:/opt/s42/apps/collab:ro
+      - ../cubby:/opt/s42/apps/cubby:ro
+      - ../contacts:/opt/s42/apps/contacts:ro
+      - ../calendar:/opt/s42/apps/calendar:ro
+      - ../assistant:/opt/s42/apps/assistant:ro
+      - ../mail:/opt/s42/apps/mail:ro
+    ports:
+      - "127.0.0.1:4001:4001"
+      - "127.0.0.1:4002:4002"
+      - "127.0.0.1:4003:4003"
+      - "127.0.0.1:4004:4004"
+      - "127.0.0.1:4005:4005"
+      - "127.0.0.1:4006:4006"
+      - "127.0.0.1:4007:4007"
