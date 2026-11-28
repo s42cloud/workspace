@@ -47,14 +47,19 @@ the Apps page; they are stored in the hub and the platform env wins over them. A
 ## Develop
 
 ```bash
-docker run -d --name s42-dev-mysql -e MYSQL_ROOT_PASSWORD=password -p 127.0.0.1:13306:3306 mysql:8.0
-npm install
-cd frontend && npm install && npm run build && cd ..
-S42_DATA_DIR=./.data S42_MYSQL_PORT=13306 node src/server.js
+./develop.sh
+# second terminal for frontend hot reload
+npm run dev:frontend
 ```
 
-This runs the hub without supervisor, caddy or apps (`runtime.apply()` logs "development mode"). Frontend hot reload:
-`cd frontend && npm run dev` (proxies `/api` and `/auth` to port 3000).
+`develop.sh` runs the hub without supervisor, caddy or apps (`runtime.apply()` logs "development mode"). It starts MySQL
+in the `s42-dev-mysql` container on 127.0.0.1:13306, unless `.env.sh` sets `S42_MYSQL_PORT` for another server, and keeps
+the state in `.data`. The hub runs with `node --watch`, so backend changes restart it. `./develop.sh --fresh` removes the
+development database and `.data`.
+
+`S42_DEV=1` (set by the script) makes the setup wizard done after the admin account without a domain: the dashboard is on
+http://localhost:3000 with the username and password login. Frontend hot reload (`npm run dev:frontend`) proxies `/api` and
+`/auth` to port 3000.
 
 ## Build
 

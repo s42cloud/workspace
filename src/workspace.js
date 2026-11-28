@@ -21,16 +21,18 @@ const { log } = logger('workspace');
 // Workspace wide settings: the domain, the name and the setup state.
 
 const DOMAIN_FORMAT = /^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const DEV = process.env.S42_DEV === '1';
 
 function validateDomain(domain) {
     if (!DOMAIN_FORMAT.test(domain)) return new BoxError(BoxError.BAD_FIELD, 'Invalid domain');
     return null;
 }
 
-// 'admin' until the first user exists, 'domain' until a domain is set, then 'done'
+// 'admin' until the first user exists, 'domain' until a domain is set, then 'done'. local development has no caddy
+// for the domain step, so S42_DEV ends the setup after the admin and the hub stays on http://localhost:3000
 async function getSetupStep() {
     if (!await users.isActivated()) return 'admin';
-    if (!await dashboard.getDomain()) return 'domain';
+    if (!DEV && !await dashboard.getDomain()) return 'domain';
     return 'done';
 }
 
