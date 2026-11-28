@@ -1,8 +1,8 @@
 import constants from './constants.js';
 
-// Caddy JSON config for the reverse proxy. Without a domain the hub answers on port 80 for any host (the server IP).
+// Caddy JSON config for the reverse proxy. Without a domain the workspace answers on port 80 for any host (the server IP).
 // With a domain every app gets <subdomain>.<domain> on 443 with a certificate from Let's Encrypt (HTTP-01 challenge,
-// which needs the wildcard A record), and port 80 redirects to https. Requests to the IP still reach the hub, so that the
+// which needs the wildcard A record), and port 80 redirects to https. Requests to the IP still reach the workspace, so that the
 // setup page can wait there until the certificate of hub.<domain> is ready.
 
 // local development: app id -> Vite port on the host (S42_DEV_VITE_PORTS=chat:5174,...). The app host then goes to
@@ -20,10 +20,10 @@ function upstream(port, host = '127.0.0.1') {
     return { handler: 'reverse_proxy', upstreams: [ { dial: `${host}:${port}` } ] };
 }
 
-function hubRoutes() {
+function workspaceRoutes() {
     return [
         { match: [ { path: [ '/openid', '/openid/*' ] } ], handle: [ upstream(constants.OIDC_PORT) ] },
-        { handle: [ upstream(constants.HUB_PORT) ] },
+        { handle: [ upstream(constants.WORKSPACE_PORT) ] },
     ];
 }
 
@@ -41,18 +41,18 @@ function build({ domain, acmeEmail, apps, dataDir, tls = 'acme' }) {
         // a server that only listens on port 80 gets no automatic https
         config.apps.http.servers.http = {
             listen: [ ':80' ],
-            routes: hubRoutes(),
+            routes: workspaceRoutes(),
         };
         return config;
     }
 
-    const hubHost = `${constants.HUB_SUBDOMAIN}.${domain}`;
+    const workspaceHost = `${constants.HUB_SUBDOMAIN}.${domain}`;
     const enabledApps = apps.filter(app => app.enabled);
-    const hosts = [ hubHost, ...enabledApps.map(app => `${app.subdomain}.${domain}`) ];
+    const hosts = [ workspaceHost, ...enabledApps.map(app => `${app.subdomain}.${domain}`) ];
     const vitePorts = devVitePorts();
 
     const routes = [
-        { match: [ { host: [ hubHost ] } ], handle: [ { handler: 'subroute', routes: hubRoutes() } ], terminal: true },
+        { match: [ { host: [ workspaceHost ] } ], handle: [ { handler: 'subroute', routes: workspaceRoutes() } ], terminal: true },
         ...enabledApps.map(function (app) {
             const vitePort = vitePorts.get(app.id);
             return { match: [ { host: [ `${app.subdomain}.${domain}` ] } ], handle: [ vitePort ? upstream(vitePort, 'host.docker.internal') : upstream(app.port) ], terminal: true };
@@ -74,8 +74,8 @@ function build({ domain, acmeEmail, apps, dataDir, tls = 'acme' }) {
                 handle: [ { handler: 'static_response', status_code: 308, headers: { Location: [ 'https://{http.request.host}{http.request.uri}' ] } } ],
                 terminal: true,
             },
-            // any other host (the server IP): the hub, which redirects to https://hub.<domain> except for the setup status
-            { handle: [ upstream(constants.HUB_PORT) ] },
+            // any other host (the server IP): the workspace, which redirects to https://hub.<domain> except for the setup status
+            { handle: [ upstream(constants.WORKSPACE_PORT) ] },
         ],
     };
 

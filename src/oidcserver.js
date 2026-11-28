@@ -19,7 +19,7 @@ import util from 'node:util';
 const { log } = logger('oidcserver');
 
 // The OpenID provider of the dashboard domain, below /openid. The protocol is implemented in oidc/, this file runs its http
-// server with the route table and has the functions the rest of the hub uses. OpenID state is in the record store (store.js).
+// server with the route table and has the functions the rest of the workspace uses. OpenID state is in the record store (store.js).
 //
 // Login to the dashboard, as an example:
 // 1. Index.vue navigates to /openid/auth with the authorization code flow and PKCE

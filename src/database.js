@@ -3,7 +3,7 @@ import mysql from 'mysql2/promise';
 
 const { log } = logger('database');
 
-// The hub keeps users, groups, OpenID clients and settings in MySQL, which it shares with the mail server. The tables
+// The workspace keeps users, groups, OpenID clients and settings in MySQL, which it shares with the mail server. The tables
 // the mail server reads or writes (users, userGroups, groupMembers, settings, eventlog and the mail tables) have the
 // columns it expects. The OpenID records (sessions, grants, tokens) stay in the JSON store of oidc/store.js.
 
@@ -134,7 +134,7 @@ const SCHEMA = [
         PRIMARY KEY (id)
     )`,
 
-    // the mail tables. the mail server manages their rows, the hub adds the domain and the mailboxes (mail.js)
+    // the mail tables. the mail server manages their rows, the workspace adds the domain and the mailboxes (mail.js)
     `CREATE TABLE IF NOT EXISTS domains (
         domain VARCHAR(128) NOT NULL,
         zoneName VARCHAR(128) NOT NULL,

@@ -1,3 +1,3 @@
 #!/bin/bash
-# runs the hub cli as the hub user, which owns the database and may use the supervisor socket
-exec /usr/local/bin/gosu s42-hub:s42-hub node /opt/s42/hub/src/cli.js "$@"
+# runs the workspace cli as the workspace user, which owns the database and may use the supervisor socket
+exec /usr/local/bin/gosu s42-workspace:s42-workspace node /opt/s42/workspace/src/cli.js "$@"

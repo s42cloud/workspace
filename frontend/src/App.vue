@@ -11,7 +11,7 @@ const ready = ref(false);
 const profileMenuRef = ref(null);
 const avatarButton = ref(null);
 const user = ref(null);
-const config = ref({ name: 'S42', domain: '', hubOrigin: '', setupStep: 'admin' });
+const config = ref({ name: 'S42', domain: '', workspaceOrigin: '', setupStep: 'admin' });
 const apps = ref([]);
 const appsError = ref('');
 const displayName = computed(() => user.value?.displayName || user.value?.username || '');
@@ -127,9 +127,9 @@ const profileMenu = [{
 onMounted(async () => {
   await fetchConfig();
 
-  // with a domain the hub only lives on hub.<domain>
-  if (config.value.hubOrigin && window.location.origin !== config.value.hubOrigin) {
-    window.location.replace(config.value.hubOrigin + window.location.pathname + window.location.hash);
+  // with a domain the workspace only lives on hub.<domain>
+  if (config.value.workspaceOrigin && window.location.origin !== config.value.workspaceOrigin) {
+    window.location.replace(config.value.workspaceOrigin + window.location.pathname + window.location.hash);
     return;
   }
 

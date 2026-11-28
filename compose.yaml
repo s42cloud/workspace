@@ -1,7 +1,7 @@
 # s42 with its database and the mail server: docker compose up -d
 #
-# mysql holds the hub state, which the mail server reads too. The mail server reaches MySQL by its socket and checks
-# logins at 172.18.0.1:3006, the gateway of the network below, where the hub is published. It starts once the hub has a
+# mysql holds the workspace state, which the mail server reads too. The mail server reaches MySQL by its socket and checks
+# logins at 172.18.0.1:3006, the gateway of the network below, where the workspace is published. It starts once the workspace has a
 # domain and the certificate of hub.<domain>, which is also the mail server name (see src/mail.js).
 
 name: s42
@@ -50,12 +50,12 @@ services:
     environment:
       CLOUDRON_MEMORY_LIMIT: ${S42_MAIL_MEMORY_LIMIT:-536870912}
       LOGLEVEL: info
-    # the tokens come from the hub (env), the certificate once the domain is set
+    # the tokens come from the workspace (env), the certificate once the domain is set
     command:
       - /bin/bash
       - -c
       - |
-        until [[ -f /etc/mail/env && -f /etc/mail/tls_cert.pem ]]; do echo 'waiting for the domain and certificate of the hub'; sleep 10; done
+        until [[ -f /etc/mail/env && -f /etc/mail/tls_cert.pem ]]; do echo 'waiting for the domain and certificate of the workspace'; sleep 10; done
         set -a; source /etc/mail/env; set +a
         exec /app/code/start.sh
     ports:

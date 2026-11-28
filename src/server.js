@@ -11,7 +11,7 @@ import database from './database.js';
 import dashboard from './dashboard.js';
 import express from 'express';
 import fs from 'node:fs';
-import hubauth from './hubauth.js';
+import workspaceauth from './workspaceauth.js';
 import logger from './logger.js';
 import { accessTokens } from './oidc/records.js';
 import oidcClients from './oidcclients.js';
@@ -33,7 +33,7 @@ import { HttpError, lastMile } from '@cloudron/connect-lastmile';
 const { log } = logger('server');
 const { handler } = profile;
 
-// The hub: the dashboard and setup wizard on port 3000. In the same process run the OpenID provider (3001, below
+// The workspace: the dashboard and setup wizard on port 3000. In the same process run the OpenID provider (3001, below
 // /openid of hub.<domain>), the SCIM server for the apps (3002) and their app bridges (3100+).
 
 async function sessionSecret() {
@@ -80,8 +80,8 @@ async function signIn(req, user, sid) {
     if (sid) req.session.sid = sid;
 }
 
-// the hub of a workspace with a domain is only served on hub.<domain>
-async function isHubHost(req) {
+// a workspace with a domain is only served on hub.<domain>
+async function isWorkspaceHost(req) {
     const { fqdn } = await dashboard.getLocation();
     return !fqdn || req.hostname === fqdn;
 }
@@ -145,15 +145,15 @@ function createApp(secret) {
         res.type(avatar.contentType).send(avatar.buffer);
     }));
 
-    // the profile for apps, with the user's access token of the app (or one exchanged for the hub) as bearer
+    // the profile for apps, with the user's access token of the app (or one exchanged for the workspace) as bearer
     app.get('/api/v1/profile', handler(async function (req, res) {
         const [ scheme, token ] = (req.headers.authorization || '').split(' ');
         if (!/^Bearer$/i.test(scheme) || !token) throw new HttpError(401, 'Token required');
 
         let username = null;
         const accessToken = await accessTokens.find(token);
-        // login tokens of the hub client are the one-time tokens of the setup, not credentials for this
-        if (accessToken && accessToken.clientId !== oidcClients.ID_HUB) username = accessToken.accountId;
+        // login tokens of the workspace client are the one-time tokens of the setup, not credentials for this
+        if (accessToken && accessToken.clientId !== oidcClients.ID_WORKSPACE) username = accessToken.accountId;
         if (!username) username = (await oidcServer.verifyAccessToken(token, await dashboard.getOrigin()))?.username || null;
 
         const user = username ? await users.getByUsername(username) : null;
@@ -172,7 +172,7 @@ function createApp(secret) {
     const FileStore = SessionFileStore(session);
     fs.mkdirSync(paths.SESSIONS_DIR, { recursive: true });
     app.use(session({
-        name: 's42.hub',
+        name: 's42.workspace',
         secret,
         store: new FileStore({ path: paths.SESSIONS_DIR, logFn: () => {} }),
         resave: false,
@@ -182,7 +182,7 @@ function createApp(secret) {
         cookie: { secure: 'auto', httpOnly: true, sameSite: 'lax', maxAge: 14 * 24 * 60 * 60 * 1000 },
     }));
 
-    // with a domain the hub lives on https://hub.<domain>. The IP only serves the status the setup page polls
+    // with a domain the workspace lives on https://hub.<domain>. The IP only serves the status the setup page polls
     app.use(handler(async function (req, res, next) {
         const { fqdn } = await dashboard.getLocation();
         if (!fqdn || req.hostname === fqdn) return next();
@@ -196,7 +196,7 @@ function createApp(secret) {
 
     app.get('/api/config', handler(async function (req, res) {
         const config = await workspace.getConfig();
-        res.json({ name: config.name, domain: config.domain, hubOrigin: config.hubOrigin, setupStep: await workspace.getSetupStep() });
+        res.json({ name: config.name, domain: config.domain, workspaceOrigin: config.workspaceOrigin, setupStep: await workspace.getSetupStep() });
     }));
 
     // the setup wizard. step 'admin' creates the owner and signs them in, then the owner sets the domain (admin api)
@@ -208,7 +208,7 @@ function createApp(secret) {
     app.get('/api/setup/certificate', handler(async function (req, res) {
         const { fqdn } = await dashboard.getLocation();
         const certificates = fqdn ? await workspace.getCertificates() : [];
-        res.json({ hubOrigin: await dashboard.getOrigin(), ready: !!certificates.find(c => c.host === fqdn)?.valid });
+        res.json({ workspaceOrigin: await dashboard.getOrigin(), ready: !!certificates.find(c => c.host === fqdn)?.valid });
     }));
 
     app.post('/api/setup/admin', handler(async function (req, res) {
@@ -240,14 +240,14 @@ function createApp(secret) {
     app.get('/auth/login', handler(async function (req, res) {
         const origin = await dashboard.getOrigin();
         if (!origin) return res.redirect('/');
-        if (!await isHubHost(req)) return res.redirect(`${origin}/auth/login`);
+        if (!await isWorkspaceHost(req)) return res.redirect(`${origin}/auth/login`);
 
-        const url = await hubauth.authorizationUrl(req.session);
+        const url = await workspaceauth.authorizationUrl(req.session);
         req.session.save(() => res.redirect(url));
     }));
 
     app.get('/auth/callback', handler(async function (req, res) {
-        const [error, claims] = await safe(hubauth.callback(req.session, req.originalUrl));
+        const [error, claims] = await safe(workspaceauth.callback(req.session, req.originalUrl));
         if (error) {
             log('callback failed:', error.message);
             return res.redirect('/?error=auth_failed');
@@ -300,8 +300,8 @@ async function start() {
     await appbridge.start();
 
     const app = createApp(await sessionSecret());
-    await new Promise(resolve => app.listen(constants.HUB_PORT, '127.0.0.1', resolve));
-    log(`hub listening on 127.0.0.1:${constants.HUB_PORT}`);
+    await new Promise(resolve => app.listen(constants.WORKSPACE_PORT, '127.0.0.1', resolve));
+    log(`workspace listening on 127.0.0.1:${constants.WORKSPACE_PORT}`);
 
     await runtime.apply();
 

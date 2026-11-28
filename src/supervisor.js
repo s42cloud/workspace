@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
-// The process manager of the container, started by tini as root. It runs the reverse proxy (caddy), the hub and
+// The process manager of the container, started by tini as root. It runs the reverse proxy (caddy), the workspace and
 // the apps, each as its own system user, restarts them when they exit and keeps their logs in /data/logs.
 //
-// The hub owns the configuration (domain, enabled apps, their env with OpenID and SCIM secrets) and sends it here
+// The workspace owns the configuration (domain, enabled apps, their env with OpenID and SCIM secrets) and sends it here
 // over a unix socket: PUT /config. This process then writes /etc/hosts, reloads caddy and (re)starts the apps.
-// It keeps no state of its own; after a restart of the container the hub sends the config again.
+// It keeps no state of its own; after a restart of the container the workspace sends the config again.
 
 import caddy from './caddy.js';
 import child_process from 'node:child_process';
@@ -28,8 +28,8 @@ const NODE_BIN = process.execPath;
 const TLS_MODE = process.env.S42_TLS === 'internal' ? 'internal' : 'acme';
 const LOCAL_CA_FILE = '/run/s42/local-ca.crt';
 const MAIL_CERTIFICATE_CHECK_MS = 30 * 1000;
-// where the hub finds the database and the mail server (compose.yaml)
-const HUB_ENV_NAMES = [ 'S42_MYSQL_HOST', 'S42_MYSQL_PORT', 'S42_MYSQL_PASSWORD', 'S42_MAIL_ORIGIN' ];
+// where the workspace finds the database and the mail server (compose.yaml)
+const WORKSPACE_ENV_NAMES = [ 'S42_MYSQL_HOST', 'S42_MYSQL_PORT', 'S42_MYSQL_PASSWORD', 'S42_MAIL_ORIGIN' ];
 
 const gProcesses = new Map(); // name => process record, see createProcess()
 let gConfig = { domain: '', acmeEmail: '', mail: null, apps: [] };
@@ -413,8 +413,8 @@ async function startControlServer() {
     const server = http.createServer(handleControl);
     await new Promise(resolve => server.listen(socketPath, resolve));
 
-    // only the hub may talk to the supervisor
-    const { gid } = lookupUser('s42-hub');
+    // only the workspace may talk to the supervisor
+    const { gid } = lookupUser('s42-workspace');
     fs.chownSync(socketPath, 0, gid);
     fs.chmodSync(socketPath, 0o660);
 }
@@ -426,14 +426,14 @@ async function shutdown(signal) {
 
     const appNames = [ ...gProcesses.keys() ].filter(name => name.startsWith('app-'));
     await Promise.all(appNames.map(stop));
-    await stop('hub');
+    await stop('workspace');
     await stop('caddy');
     process.exit(0);
 }
 
 async function main() {
     for (const dir of [ paths.LOGS_DIR, paths.APPS_DATA_DIR, paths.MAIL_CONFIG_DIR ]) ensureDir(dir);
-    ensureDir(paths.HUB_DATA_DIR, 's42-hub');
+    ensureDir(paths.WORKSPACE_DATA_DIR, 's42-workspace');
     ensureDir(paths.CADDY_DATA_DIR, 's42-caddy');
 
     await startControlServer();
@@ -445,17 +445,17 @@ async function main() {
         env: { ...baseEnv(), HOME: paths.CADDY_DATA_DIR, XDG_DATA_HOME: paths.CADDY_DATA_DIR, XDG_CONFIG_HOME: path.join(paths.CADDY_DATA_DIR, 'config') },
     });
 
-    // ip mode until the hub sends its config
+    // ip mode until the workspace sends its config
     await loadCaddyConfig();
 
-    start('hub', {
-        user: 's42-hub',
+    start('workspace', {
+        user: 's42-workspace',
         command: [ NODE_BIN, path.join(paths.CODE_DIR, 'src', 'server.js') ],
         cwd: paths.CODE_DIR,
         env: {
             ...baseEnv(),
-            ...Object.fromEntries(HUB_ENV_NAMES.filter(name => process.env[name]).map(name => [ name, process.env[name] ])),
-            HOME: paths.HUB_DATA_DIR,
+            ...Object.fromEntries(WORKSPACE_ENV_NAMES.filter(name => process.env[name]).map(name => [ name, process.env[name] ])),
+            HOME: paths.WORKSPACE_DATA_DIR,
             S42_DATA_DIR: paths.DATA_ROOT,
             S42_APPS_DIR: paths.APPS_CODE_DIR,
             S42_SUPERVISOR_SOCKET: paths.SUPERVISOR_SOCKET,

@@ -16,7 +16,7 @@ const selectedIndex = ref(-1);
 const editMode = ref(false);
 const placement = ref({});
 
-const PLACEMENT_KEY = 'hub:apps:grid';
+const PLACEMENT_KEY = 'workspace:apps:grid';
 const REFRESH_INTERVAL = 2000;
 
 const FALLBACK_ICON = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(

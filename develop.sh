@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 
 HELP_MESSAGE="
-This script runs the hub locally.
+This script runs the workspace locally.
 
  Options:
    --fresh         Start fresh. Empty database and .data
@@ -84,7 +84,7 @@ echo "=> Using MySQL on ${S42_MYSQL_HOST:-127.0.0.1}:${S42_MYSQL_PORT}"
 echo "=> State directory: ${S42_DATA_DIR}"
 
 if [[ ! -d node_modules || ! -f node_modules/.package-lock.json || package-lock.json -nt node_modules/.package-lock.json ]]; then
-    echo "=> Installing hub dependencies"
+    echo "=> Installing workspace dependencies"
     npm install --no-audit --no-fund
 fi
 
@@ -100,12 +100,12 @@ fi
 
 echo ""
 echo "┌────────────────────────────────────────────────────────────┐"
-echo "│ Hub: http://localhost:3000                                 │"
+echo "│ Workspace: http://localhost:3000                           │"
 echo "│                                                            │"
 echo "│ Frontend hot reload in a second terminal:                  │"
 echo "│ > npm run dev:frontend                                     │"
 echo "└────────────────────────────────────────────────────────────┘"
 echo ""
 
-echo "=> Start hub"
+echo "=> Start workspace"
 exec node --watch src/server.js

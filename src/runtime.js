@@ -14,13 +14,13 @@ import supervisor from './supervisorclient.js';
 
 const { log } = logger('runtime');
 
-// Turns the hub state (domain, enabled apps, OpenID clients, SCIM tokens) into the config of the supervisor and
+// Turns the workspace state (domain, enabled apps, OpenID clients, SCIM tokens) into the config of the supervisor and
 // sends it. Called at startup and whenever the domain or the enabled apps change.
 
 // the env of an app: OpenID client, SCIM, app bridge and data directory
 async function appEnv(app, domain) {
-    const hubOrigin = `https://${constants.HUB_SUBDOMAIN}.${domain}`;
-    const issuer = `${hubOrigin}/openid`;
+    const workspaceOrigin = `https://${constants.HUB_SUBDOMAIN}.${domain}`;
+    const issuer = `${workspaceOrigin}/openid`;
     const client = await oidcClients.get(`${app.id}-oidc`);
     const dataDir = path.join(paths.APPS_DATA_DIR, app.id);
 
@@ -30,8 +30,8 @@ async function appEnv(app, domain) {
         APP_DATA_DIR: dataDir,
         CLOUDRON_APP_ORIGIN: app.origin,
         CLOUDRON_APP_DOMAIN: app.fqdn,
-        CLOUDRON_WEBADMIN_ORIGIN: hubOrigin,
-        CLOUDRON_API_ORIGIN: hubOrigin,
+        CLOUDRON_WEBADMIN_ORIGIN: workspaceOrigin,
+        CLOUDRON_API_ORIGIN: workspaceOrigin,
         CLOUDRON_APP_BRIDGE_ORIGIN: await appbridge.originForApp(app.id),
         CLOUDRON_SCIM_ORIGIN: `http://127.0.0.1:${constants.SCIM_PORT}`,
         CLOUDRON_SCIM_TOKEN: await apps.getScimToken(app.id),
@@ -47,7 +47,7 @@ async function appEnv(app, domain) {
     };
 
     // where the other apps are, as <APP ID>_ORIGIN (CALENDAR_ORIGIN, CUBBY_ORIGIN, ...). apps guess these from the
-    // issuer otherwise, which assumes another hub name (my.<domain>)
+    // issuer otherwise, which assumes another workspace name (my.<domain>)
     for (const other of await apps.list()) {
         if (other.enabled && other.id !== app.id) env[`${other.id.toUpperCase()}_ORIGIN`] = other.origin;
     }
@@ -81,7 +81,7 @@ async function buildConfig() {
 
 async function apply() {
     await apps.syncOidcClients();
-    await oidcClients.ensureHubClient();
+    await oidcClients.ensureWorkspaceClient();
     await mail.setup(await dashboard.getDomain());
 
     if (!supervisor.isAvailable()) {

@@ -4,7 +4,7 @@ import dashboard from './dashboard.js';
 import { discovery, keys } from './oidc/provider.js';
 import oidcClients from './oidcclients.js';
 
-// The hub signs its users in with the OpenID provider it runs itself, so that the login at hub.<domain> is also the
+// The workspace signs its users in with the OpenID provider it runs itself, so that the login at hub.<domain> is also the
 // single sign-on session for the apps. The provider runs in this process, so the client is built from its metadata
 // instead of discovery, and token requests go straight to the provider port instead of out and back through the proxy.
 
@@ -20,8 +20,8 @@ async function getConfig() {
     const issuer = `${origin}/openid`;
     if (gConfig && gIssuer === issuer) return gConfig;
 
-    const hubClient = await oidcClients.ensureHubClient();
-    const config = new client.Configuration(discovery.metadata(issuer, keys.signingAlgorithms()), hubClient.id, hubClient.secret);
+    const workspaceClient = await oidcClients.ensureWorkspaceClient();
+    const config = new client.Configuration(discovery.metadata(issuer, keys.signingAlgorithms()), workspaceClient.id, workspaceClient.secret);
 
     config[client.customFetch] = function (url, options) {
         const target = new URL(url);

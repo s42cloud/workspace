@@ -1,4 +1,4 @@
-# s42 workspace in one container: the hub (dashboard, setup wizard, OpenID provider), the apps and caddy.
+# s42 workspace in one container: the workspace (dashboard, setup wizard, OpenID provider), the apps and caddy.
 #
 #   docker compose up -d --build    (with MySQL and the mail server, see compose.yaml)
 #
@@ -41,8 +41,8 @@ FROM builder AS app-mail
 ARG MAIL_REF=master
 RUN /build/build-app.sh mail "${MAIL_REF}"
 
-FROM ${NODE_BASE} AS hub
-WORKDIR /opt/s42/hub
+FROM ${NODE_BASE} AS workspace
+WORKDIR /opt/s42/workspace
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY frontend/package.json frontend/package-lock.json ./frontend/
@@ -73,7 +73,7 @@ RUN setcap cap_net_bind_service=+ep /usr/bin/caddy
 
 # one system user per process. fixed ids keep the ownership of /data stable across image updates
 RUN set -e; uid=2000; \
-    for name in hub caddy chat collab cubby contacts calendar assistant mail; do \
+    for name in workspace caddy chat collab cubby contacts calendar assistant mail; do \
         useradd --system --uid "${uid}" --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "s42-${name}"; \
         uid=$((uid + 1)); \
     done
@@ -85,7 +85,7 @@ COPY --from=app-contacts /opt/s42/apps/contacts /opt/s42/apps/contacts
 COPY --from=app-calendar /opt/s42/apps/calendar /opt/s42/apps/calendar
 COPY --from=app-assistant /opt/s42/apps/assistant /opt/s42/apps/assistant
 COPY --from=app-mail /opt/s42/apps/mail /opt/s42/apps/mail
-COPY --from=hub /opt/s42/hub /opt/s42/hub
+COPY --from=workspace /opt/s42/workspace /opt/s42/workspace
 
 COPY scripts/s42 /usr/local/bin/s42
 
@@ -94,4 +94,4 @@ EXPOSE 80 443
 VOLUME /data
 
 ENTRYPOINT [ "/usr/bin/tini", "--" ]
-CMD [ "node", "/opt/s42/hub/src/supervisor.js" ]
+CMD [ "node", "/opt/s42/workspace/src/supervisor.js" ]

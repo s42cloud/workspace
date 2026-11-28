@@ -339,7 +339,7 @@ async function getServiceProviderConfig(req, res, next) {
 
     const config = {
         schemas: [SCIM_SCHEMAS.SERVICE_PROVIDER_CONFIG],
-        documentationUri: 'https://git.cloudron.io/s42/hub',
+        documentationUri: 'https://git.cloudron.io/s42/workspace',
         patch: { supported: false },
         bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
         filter: { supported: true, maxResults: 100 },
@@ -350,7 +350,7 @@ async function getServiceProviderConfig(req, res, next) {
             {
                 type: 'oauthbearertoken',
                 name: 'OAuth Bearer Token',
-                description: 'Authentication using the bearer token the hub provides to each app',
+                description: 'Authentication using the bearer token the workspace provides to each app',
                 specUri: 'https://tools.ietf.org/html/rfc6750',
                 primary: true
             }

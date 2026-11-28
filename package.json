@@ -1,9 +1,9 @@
 {
-    "name": "s42-hub",
+    "name": "s42-workspace",
     "version": "0.3.0",
     "type": "module",
     "private": true,
-    "description": "s42 workspace: hub dashboard, OpenID provider and app supervisor",
+    "description": "s42 workspace: dashboard, OpenID provider and app supervisor",
     "main": "src/server.js",
     "engines": {
         "node": ">=24"

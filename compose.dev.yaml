@@ -13,7 +13,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - .:/opt/s42/hub:ro
+      - .:/opt/s42/workspace:ro
       - ../chat:/opt/s42/apps/chat:ro
       - ../collab:/opt/s42/apps/collab:ro
       - ../cubby:/opt/s42/apps/cubby:ro

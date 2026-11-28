@@ -111,7 +111,7 @@ async function verifyEmail(req, res, next) {
     next(new HttpSuccess(200, { id: user.id, username: user.username, email: user.email, displayName: user.displayName }));
 }
 
-// the user's access token, exchanged for the hub
+// the user's access token, exchanged for the workspace
 async function tokenAuth(req, res, next) {
     const [ scheme, accessToken ] = (req.headers.authorization || '').split(' ');
     if (!/^Bearer$/i.test(scheme) || !accessToken) return next(new HttpError(401, 'Token required'));

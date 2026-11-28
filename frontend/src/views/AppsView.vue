@@ -137,7 +137,7 @@ onUnmounted(() => clearInterval(timer));
         </span>
       </template>
       <template #header-buttons>
-        <Button tool outline secondary @click="onLogs('hub', 'Hub')">Hub logs</Button>
+        <Button tool outline secondary @click="onLogs('workspace', 'Workspace')">Workspace logs</Button>
         <Button tool outline secondary @click="onLogs('caddy', 'Proxy')">Proxy logs</Button>
       </template>
 

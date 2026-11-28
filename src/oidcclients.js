@@ -4,9 +4,9 @@ import dashboard from './dashboard.js';
 import database from './database.js';
 
 // OpenID clients. Each app gets <appId>-oidc (confidential, may exchange tokens) and maybe <appId>-oidc-public
-// for native clients. The hub signs in with its own client ID_HUB.
+// for native clients. The workspace signs in with its own client ID_WORKSPACE.
 
-const ID_HUB = 'hub'; // the hub itself, a normal confidential client
+const ID_WORKSPACE = 'workspace'; // the workspace itself, a normal confidential client
 const ID_WEBADMIN = 'cid-webadmin'; // unused
 const ID_DEVELOPMENT = 'cid-development'; // unused. records.js treats these ids as login token clients
 const ID_CLI = 'cid-cli'; // unused
@@ -56,10 +56,10 @@ async function del(id) {
     if (result.changes !== 1) throw new BoxError(BoxError.NOT_FOUND, 'client not found');
 }
 
-// the client of the hub itself. its redirect follows the domain
-async function ensureHubClient() {
+// the client of the workspace itself. its redirect follows the domain
+async function ensureWorkspaceClient() {
     const origin = await dashboard.getOrigin();
-    return await upsert({ id: ID_HUB, name: 'Hub', loginRedirectUri: origin ? `${origin}/auth/callback` : 'http://localhost/auth/callback' });
+    return await upsert({ id: ID_WORKSPACE, name: 'Workspace', loginRedirectUri: origin ? `${origin}/auth/callback` : 'http://localhost/auth/callback' });
 }
 
 export default {
@@ -67,8 +67,8 @@ export default {
     list,
     upsert,
     del,
-    ensureHubClient,
-    ID_HUB,
+    ensureWorkspaceClient,
+    ID_WORKSPACE,
     ID_WEBADMIN,
     ID_DEVELOPMENT,
     ID_CLI,

@@ -90,7 +90,7 @@ async function listSessions(user) {
             expirationTime: new Date(grant.exp * 1000).toISOString(),
             clientId: grant.clientId,
             lastUsedTime: null,
-            current: false, // the hub session itself is not a grant row the user can end here, /auth/logout does that
+            current: false, // the workspace session itself is not a grant row the user can end here, /auth/logout does that
         });
     }
 

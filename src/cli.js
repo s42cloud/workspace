@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 
 // Admin commands inside the container: docker exec -it <container> s42 <command>
-//   status                    processes and their state
-//   logs <name> [n]           last n lines of hub, caddy or an app id
-//   restart <hub|caddy|id>    restart the hub, caddy or an app
-//   reset-domain              forget the domain, so the hub is reachable on http://<server ip> again
+//   status                         processes and their state
+//   logs <name> [n]                last n lines of workspace, caddy or an app id
+//   restart <workspace|caddy|id>   restart the workspace, caddy or an app
+//   reset-domain                   forget the domain, so the workspace is reachable on http://<server ip> again
 
 import database from './database.js';
 import settings from './settings.js';
@@ -21,14 +21,14 @@ async function main() {
         break;
     }
     case 'logs': {
-        if (!args[0]) throw new Error('usage: s42 logs <hub|caddy|app id> [lines]');
-        const name = [ 'hub', 'caddy' ].includes(args[0]) ? args[0] : `app-${args[0]}`;
+        if (!args[0]) throw new Error('usage: s42 logs <workspace|caddy|app id> [lines]');
+        const name = [ 'workspace', 'caddy' ].includes(args[0]) ? args[0] : `app-${args[0]}`;
         console.log(await supervisor.getLogs(name, Number(args[1]) || 200));
         break;
     }
     case 'restart': {
-        if (!args[0]) throw new Error('usage: s42 restart <hub|caddy|app id>');
-        const name = [ 'hub', 'caddy' ].includes(args[0]) ? args[0] : `app-${args[0]}`;
+        if (!args[0]) throw new Error('usage: s42 restart <workspace|caddy|app id>');
+        const name = [ 'workspace', 'caddy' ].includes(args[0]) ? args[0] : `app-${args[0]}`;
         await supervisor.restartProcess(name);
         console.log(`${args[0]} restarted`);
         break;
@@ -37,8 +37,8 @@ async function main() {
         await database.initialize();
         await settings.set(settings.DOMAIN_KEY, null);
         await database.uninitialize();
-        await supervisor.restartProcess('hub'); // the hub sends the config without domain when it starts
-        console.log('Domain removed. The hub is on http://<server ip> again, the apps are stopped.');
+        await supervisor.restartProcess('workspace'); // the workspace sends the config without domain when it starts
+        console.log('Domain removed. The workspace is on http://<server ip> again, the apps are stopped.');
         break;
     }
     default:

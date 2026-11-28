@@ -166,11 +166,11 @@ function create() {
         res.status(204).end();
     }));
 
-    // name is an app id, 'hub' or 'caddy'
+    // name is an app id, 'workspace' or 'caddy'
     router.get('/logs/:name', handler(async function (req, res) {
         const name = req.params.name;
         const appIds = (await apps.list()).map(app => app.id);
-        if (![ 'hub', 'caddy', ...appIds ].includes(name)) throw new HttpError(404, 'No such log');
+        if (![ 'workspace', 'caddy', ...appIds ].includes(name)) throw new HttpError(404, 'No such log');
         if (!supervisor.isAvailable()) return res.json({ lines: '' });
 
         const lines = Math.min(Number(req.query.lines) || 300, 5000);
@@ -201,8 +201,8 @@ function create() {
     router.post('/settings/domain', handler(async function (req, res) {
         if (typeof req.body?.domain !== 'string') throw new HttpError(400, 'domain must be a string');
         const token = await workspace.setDomain(req.body.domain, req.user);
-        const { hubOrigin } = await workspace.getConfig();
-        res.json({ hubOrigin, loginUrl: `${hubOrigin}/auth/first-login#${encodeURIComponent(token)}` });
+        const { workspaceOrigin } = await workspace.getConfig();
+        res.json({ workspaceOrigin, loginUrl: `${workspaceOrigin}/auth/first-login#${encodeURIComponent(token)}` });
     }));
 
     router.get('/mail/dns_records', handler(async function (req, res) {

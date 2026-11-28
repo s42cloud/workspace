@@ -1,6 +1,6 @@
-# hub
+# workspace
 
-The s42 workspace in one container, next to MySQL and the mail server (`compose.yaml`): the hub (dashboard, setup wizard, admin settings), the OpenID provider that is
+The s42 workspace in one container, next to MySQL and the mail server (`compose.yaml`): the workspace (dashboard, setup wizard, admin settings), the OpenID provider that is
 the user database of all apps, and the apps themselves (chat, collab, cubby as Drive, contacts, calendar, assistant,
 mail) behind caddy.
 
@@ -21,19 +21,19 @@ Processes in the container (`src/supervisor.js` starts them, tini is PID 1):
 |---|---|---|---|
 | supervisor | root | unix socket `/run/s42/supervisor.sock` | writes `/etc/hosts`, loads the caddy config, (re)starts the apps, keeps logs in `/data/logs` |
 | caddy | s42-caddy | 80, 443 (published) | vhosts, Let's Encrypt certificates (HTTP-01) |
-| hub (`src/server.js`) | s42-hub | 3000 hub, 3001 OpenID, 3002 SCIM, 3100+ app bridges | owns all state, in MySQL (`S42_MYSQL_HOST`, `S42_MYSQL_PORT`, `S42_MYSQL_PASSWORD`) |
+| workspace (`src/server.js`) | s42-workspace | 3000 workspace, 3001 OpenID, 3002 SCIM, 3100+ app bridges | owns all state, in MySQL (`S42_MYSQL_HOST`, `S42_MYSQL_PORT`, `S42_MYSQL_PASSWORD`) |
 | apps | s42-<id> | 4001-4007 | `/data/apps/<id>` as `APP_DATA_DIR`, code in `/opt/s42/apps/<id>` |
 
-The hub owns the configuration and sends it to the supervisor (`src/runtime.js`, `PUT /config`) at startup and when the
+The workspace owns the configuration and sends it to the supervisor (`src/runtime.js`, `PUT /config`) at startup and when the
 domain or the enabled apps change. The supervisor keeps no state.
 
-Setup: without a domain caddy serves the hub on port 80 for any host. The wizard creates the owner (who is signed in by
+Setup: without a domain caddy serves the workspace on port 80 for any host. The wizard creates the owner (who is signed in by
 password then), then asks for the domain and the wildcard A record. Setting the domain gets certificates for
-`hub.<domain>` and `<subdomain>.<domain>` of every enabled app, starts the apps and moves the hub to `https://hub.<domain>`;
+`hub.<domain>` and `<subdomain>.<domain>` of every enabled app, starts the apps and moves the workspace to `https://hub.<domain>`;
 the wizard hands over with a one-time login token (`/auth/first-login#<token>`). The IP keeps answering only
 `/api/config`, `/api/setup*` and redirects everything else. `s42 reset-domain` inside the container goes back to IP mode.
 
-Login: with a domain the hub signs in through its own provider (`src/hubauth.js`, client `hub`), which is also the SSO
+Login: with a domain the workspace signs in through its own provider (`src/workspaceauth.js`, client `workspace`), which is also the SSO
 session for the apps. Without a domain `POST /api/auth/login` checks the password directly.
 
 App integration (`src/catalog.js`, `src/runtime.js`): each app gets the env the Cloudron addons would set
@@ -41,8 +41,8 @@ App integration (`src/catalog.js`, `src/runtime.js`): each app gets the env the 
 `APP_DATA_DIR`. The app bridge identifies the calling app by the port it connects to (`src/appbridge.js`). The apps
 reach `https://hub.<domain>` through `/etc/hosts` entries to 127.0.0.1. `/default-app/<type>` of the bridge answers with
 the app of that `kinds` entry in the catalog. Admins set extra env vars per app (assistant needs `DEEPSEEK_API_KEY`) on
-the Apps page; they are stored in the hub and the platform env wins over them. Apps read the profile from
-`GET /api/v1/profile` on the hub with the user's access token. The hub itself sends no mail yet.
+the Apps page; they are stored in the workspace and the platform env wins over them. Apps read the profile from
+`GET /api/v1/profile` on the workspace with the user's access token. The workspace itself sends no mail yet.
 
 ## Develop
 
@@ -52,9 +52,9 @@ the Apps page; they are stored in the hub and the platform env wins over them. A
 npm run dev:frontend
 ```
 
-`develop.sh` runs the hub without supervisor, caddy or apps (`runtime.apply()` logs "development mode"). It starts MySQL
+`develop.sh` runs the workspace without supervisor, caddy or apps (`runtime.apply()` logs "development mode"). It starts MySQL
 in the `s42-dev-mysql` container on 127.0.0.1:13306, unless `.env.sh` sets `S42_MYSQL_PORT` for another server, and keeps
-the state in `.data`. The hub runs with `node --watch`, so backend changes restart it. `./develop.sh --fresh` removes the
+the state in `.data`. The workspace runs with `node --watch`, so backend changes restart it. `./develop.sh --fresh` removes the
 development database and `.data`.
 
 `S42_DEV=1` (set by the script) makes the setup wizard done after the admin account without a domain: the dashboard is on
@@ -63,7 +63,7 @@ http://localhost:3000 with the username and password login. Frontend hot reload 
 
 ### Develop with the apps
 
-The apps and the hub from the sibling checkouts run in the compose stack, with the real supervisor, caddy and mail server:
+The apps and the workspace from the sibling checkouts run in the compose stack, with the real supervisor, caddy and mail server:
 
 ```bash
 S42_DEV_VITE_PORTS=chat:5174,calendar:5178 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
@@ -71,12 +71,12 @@ S42_DEV_VITE_PORTS=chat:5174,calendar:5178 docker compose -f compose.yaml -f com
 docker compose cp s42:/run/s42/local-ca.crt .   # import it in the browser
 ```
 
-`compose.dev.yaml` sets `S42_TLS=internal`, mounts the hub and the app checkouts over `/opt/s42/...` and publishes the app
-ports on 127.0.0.1 for the Vite dev servers. `*.localhost` resolves to loopback; if it does not, add the hub and app
+`compose.dev.yaml` sets `S42_TLS=internal`, mounts the workspace and the app checkouts over `/opt/s42/...` and publishes the app
+ports on 127.0.0.1 for the Vite dev servers. `*.localhost` resolves to loopback; if it does not, add the workspace and app
 names to `/etc/hosts`.
 
-The hub is served from the mounted checkout: `src` changes need `docker compose exec s42 s42 restart hub`, `frontend`
-changes need `npm run build` in `frontend/`. The host checkouts need their dependencies (`npm install` in the hub, each
+The workspace is served from the mounted checkout: `src` changes need `docker compose exec s42 s42 restart workspace`, `frontend`
+changes need `npm run build` in `frontend/`. The host checkouts need their dependencies (`npm install` in the workspace, each
 app and the app's `frontend/` where it is a separate package); the app backends use the mounted checkout at runtime.
 `S42_DEV_VITE_PORTS` maps app ids to Vite ports; `src/caddy.js` then sends that app host to `host.docker.internal:<port>`
 instead of the app process. Only list apps whose Vite server runs.
@@ -108,12 +108,12 @@ mapped to Vite, DAV/WebDAV and other backend-only paths are served by Vite; do n
 docker compose up -d --build
 ```
 
-`compose.yaml` runs three containers: `mysql` (the hub state), `s42` (this image) and `mail`, the mail server
-(haraka, dovecot). The hub tells the mail server about the domain and the mailboxes (`src/mail.js`): every user with a
+`compose.yaml` runs three containers: `mysql` (the workspace state), `s42` (this image) and `mail`, the mail server
+(haraka, dovecot). The workspace tells the mail server about the domain and the mailboxes (`src/mail.js`): every user with a
 username has `<username>@<domain>`, created and removed through the REST API of the mail server (`http://mail:3000`).
 The mail server name is `hub.<domain>`. It reads the mail tables and settings from MySQL over the shared socket and
-checks IMAP, SMTP and Sieve logins at `/verify-email` of the hub, which it calls at `172.18.0.1:3006` (the network
-gateway, where the hub port is published). The supervisor writes its `/etc/mail` (volume `mail-config`): the tokens,
+checks IMAP, SMTP and Sieve logins at `/verify-email` of the workspace, which it calls at `172.18.0.1:3006` (the network
+gateway, where the workspace port is published). The supervisor writes its `/etc/mail` (volume `mail-config`): the tokens,
 the DH parameters and the certificate of `hub.<domain>` from caddy. The mail container waits for the certificate, so it
 starts once the domain is set. It reads the certificate only at start: after a renewal, `docker compose restart mail`.
 The webmail app gets `CLOUDRON_EMAIL_*` and logs in with the user's access token exchanged for the mail server.
@@ -134,7 +134,7 @@ To test the domain mode on one machine, run with `S42_TLS=internal docker compos
 certificates from its own CA, which the processes in the container trust (`/run/s42/local-ca.crt`). `*.localhost`
 resolves to the machine without DNS. Browsers warn about that CA unless you import it (`docker compose cp s42:/run/s42/local-ca.crt .`).
 
-Inside the s42 container (`docker compose exec s42 bash`): `s42 status`, `s42 logs <hub|caddy|app id> [lines]`,
+Inside the s42 container (`docker compose exec s42 bash`): `s42 status`, `s42 logs <workspace|caddy|app id> [lines]`,
 `s42 reset-domain`. The mail server logs: `docker compose logs mail`.
 
 ## Code style

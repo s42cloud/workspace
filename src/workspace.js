@@ -4,7 +4,7 @@ import constants from './constants.js';
 import crypto from 'node:crypto';
 import dashboard from './dashboard.js';
 import dns from 'node:dns/promises';
-import hubauth from './hubauth.js';
+import workspaceauth from './workspaceauth.js';
 import { issuer } from './oidc/provider.js';
 import logger from './logger.js';
 import loginTokens from './login-tokens.js';
@@ -29,7 +29,7 @@ function validateDomain(domain) {
 }
 
 // 'admin' until the first user exists, 'domain' until a domain is set, then 'done'. local development has no caddy
-// for the domain step, so S42_DEV ends the setup after the admin and the hub stays on http://localhost:3000
+// for the domain step, so S42_DEV ends the setup after the admin and the workspace stays on http://localhost:3000
 async function getSetupStep() {
     if (!await users.isActivated()) return 'admin';
     if (!DEV && !await dashboard.getDomain()) return 'domain';
@@ -68,7 +68,7 @@ async function checkDns(domain, expectedIp) {
     return {
         expectedIp: ip,
         wildcard,
-        hub: records[0],
+        workspace: records[0],
         records,
         ok: wildcard.ok && records.every(r => r.ok),
     };
@@ -85,16 +85,16 @@ async function setDomain(domain, user) {
         log(`setDomain: ${previous || '(none)'} -> ${domain}`);
         await settings.set(settings.DOMAIN_KEY, domain);
 
-        // passkeys are bound to the old hub name
+        // passkeys are bound to the old domain
         if (previous) await passkeys.delAll();
 
         await issuer.load();
-        hubauth.reset();
+        workspaceauth.reset();
     }
 
     await runtime.apply();
 
-    const { accessToken } = await loginTokens.add({ clientId: oidcClients.ID_HUB, userId: user.id, expirationTime: Date.now() + 24 * 60 * 60 * 1000 });
+    const { accessToken } = await loginTokens.add({ clientId: oidcClients.ID_WORKSPACE, userId: user.id, expirationTime: Date.now() + 24 * 60 * 60 * 1000 });
     return accessToken;
 }
 
@@ -108,7 +108,7 @@ async function getConfig() {
     return {
         name: await settings.get(settings.WORKSPACE_NAME_KEY),
         domain,
-        hubOrigin: await dashboard.getOrigin(),
+        workspaceOrigin: await dashboard.getOrigin(),
         acmeEmail: await settings.get(settings.ACME_EMAIL_KEY) || '',
     };
 }

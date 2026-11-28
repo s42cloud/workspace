@@ -19,7 +19,7 @@ const { trace } = logger('users');
 
 // Users of the workspace. This is also the user database of the OpenID provider and of the mail server.
 
-const SOURCE_WEBADMIN = 'webadmin'; // the hub and its OpenID client
+const SOURCE_WEBADMIN = 'webadmin'; // the workspace and its OpenID client
 const SOURCE_APP = 'app'; // /verify-app-password of the app bridge (CalDAV, CardDAV, WebDAV)
 const SOURCE_OIDC = 'oidc'; // OpenID login to an app
 const SOURCE_MAIL = 'mail'; // /verify-email of the mail server (IMAP, SMTP, Sieve)
@@ -36,6 +36,7 @@ const SELECT_FIELDS = [ 'id', 'username', 'email', 'fallbackEmail', 'password', 
     'totpEnabled', 'totpSecret', 'totpBackupCodesJson', 'creationTime', '(avatar IS NOT NULL) AS hasAvatar' ].map(f => f.startsWith('(') ? f : `users.${f}`).join(',');
 const UPDATE_FIELDS = new Set([ 'username', 'email', 'fallbackEmail', 'password', 'salt', 'displayName', 'role', 'active', 'totpEnabled', 'totpSecret', 'totpBackupCodes' ]);
 
+// 'hub' is the subdomain of the dashboard, no user may take it
 const RESERVED_USERNAMES = [ 'admin', 'no-reply', 'postmaster', 'mailer-daemon', 'root', 'hub', 'support' ];
 
 const CRYPTO_SALT_SIZE = 64;

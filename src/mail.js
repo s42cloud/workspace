@@ -11,9 +11,9 @@ const { log } = logger('mail');
 
 // The mail server (haraka, dovecot) runs in its own container (compose.yaml). It reads the mail domain (tables
 // domains, mail), the mailboxes and its own name (settings mail_domain, mail_subdomain) from the database and checks
-// logins at /verify-email of the hub (appbridge.js). Mailboxes are added and removed with its REST API, which also
+// logins at /verify-email of the workspace (appbridge.js). Mailboxes are added and removed with its REST API, which also
 // sets up their spam and search state. Every user with a username has the mailbox <username>@<domain>. The mail server
-// name is hub.<domain>, so it uses the certificate of the hub (supervisor.js).
+// name is hub.<domain>, so it uses that certificate (supervisor.js).
 
 const MAIL_ORIGIN = process.env.S42_MAIL_ORIGIN || 'http://mail:3000';
 const SYNC_RETRY_MS = 15 * 1000;
@@ -96,7 +96,7 @@ async function request(method, pathname, { query = {}, body } = {}) {
     url.searchParams.set('access_token', token);
 
     // the mail server logs who made a change
-    const headers = { 'x-cloudron-audit-source': encodeURIComponent(JSON.stringify({ username: 'hub', ip: '127.0.0.1' })) };
+    const headers = { 'x-cloudron-audit-source': encodeURIComponent(JSON.stringify({ username: 'workspace', ip: '127.0.0.1' })) };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
     const response = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30000) });

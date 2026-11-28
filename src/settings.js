@@ -4,7 +4,7 @@ import database from './database.js';
 
 const OIDC_COOKIE_SECRET_KEY = 'oidc_cookie_secret';
 const LANGUAGE_KEY = 'language';
-const DOMAIN_KEY = 'domain'; // workspace domain. apps run on <subdomain>.<domain>, the hub on hub.<domain>
+const DOMAIN_KEY = 'domain'; // workspace domain. apps run on <subdomain>.<domain>, the workspace on hub.<domain>
 const WORKSPACE_NAME_KEY = 'workspace_name';
 const ACME_EMAIL_KEY = 'acme_email';
 const SESSION_SECRET_KEY = 'session_secret';

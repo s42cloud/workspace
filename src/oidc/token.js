@@ -30,7 +30,7 @@ const DASHBOARD_SCOPES = new Set([ 'profile', 'apps', 'admin' ]);
 
 // manifest id of an app => scopes it may ask for on a dashboard-audience exchange
 const DASHBOARD_SCOPE_GRANTS = new Map([
-    [ 'io.cloudron.hub', [ 'profile', 'apps', 'admin' ] ]
+    [ 'io.cloudron.workspace', [ 'profile', 'apps', 'admin' ] ]
 ]);
 
 // returns an error description or null
@@ -238,7 +238,7 @@ async function refreshTokenGrant(req, res, next) {
 }
 
 // RFC 8693 token exchange. Apps exchange a user's access token for a short-lived JWT that only the resource (audience) accepts
-// resource is an app origin, the hub origin (hub API and app bridge) or the mail server
+// resource is an app origin, the workspace origin (workspace API and app bridge) or the mail server
 async function resolveResource(resource) {
     assert.strictEqual(typeof resource, 'string');
 
@@ -377,7 +377,7 @@ async function exchangeGrant(req, res, next) {
         const granted = await grantedDashboardScopes(client);
         if (!scopes || !scopes.every(s => granted.includes(s))) return http.sendError(res, 'invalid_scope', 'scope is not allowed for this client', { scope });
 
-        // admin is left out for a user below admin, so that the hub can ask for the same scope for every user
+        // admin is left out for a user below admin, so that the workspace can ask for the same scope for every user
         const issued = scopes.filter(s => s !== 'admin' || users.compareRoles(user.role, users.ROLE_ADMIN) >= 0);
         if (issued.length === 0) return http.sendError(res, 'invalid_scope', 'admin scope needs an admin user', { scope });
         scope = issued.join(' ');

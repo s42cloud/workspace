@@ -6,9 +6,9 @@
 
 set -eu
 
-readonly hub_dir="$(cd "$(dirname "$0")/.." && pwd)"
-readonly s42_dir="$(cd "${hub_dir}/.." && pwd)"
-readonly out="${hub_dir}/apps-local"
+readonly workspace_dir="$(cd "$(dirname "$0")/.." && pwd)"
+readonly s42_dir="$(cd "${workspace_dir}/.." && pwd)"
+readonly out="${workspace_dir}/apps-local"
 
 pack() { # <name> <dir>
     echo "==> Packing $2 into apps-local/$1.tar.gz"

@@ -6,14 +6,14 @@ s42 is early software (0.x). Try it out, keep backups, and do not trust it with 
 
 ## What you get
 
-* **Hub**: a dashboard for all apps, with search and drag-and-drop ordering.
+* **Workspace**: a dashboard for all apps, with search and drag-and-drop ordering.
 * **Chat**: real-time chat with channels and direct messages.
 * **Collab**: collaborative rich-text documents, edited together in real time.
 * **Drive**: files with viewers and WebDAV access.
 * **Contacts and Calendar**: with CardDAV and CalDAV for native clients.
 * **Mail**: a mail server and webmail, with every user getting `<username>@<domain>`.
 * **Assistant**: an AI assistant that can read and change data across the other apps (needs an AI API key).
-* **One account**: the hub signs users in to every app and manages app passwords.
+* **One account**: the workspace signs users in to every app and manages app passwords.
 
 ## Requirements
 
@@ -25,8 +25,8 @@ s42 is early software (0.x). Try it out, keep backups, and do not trust it with 
 ## Install
 
 ```bash
-git clone https://github.com/s42cloud/hub.git
-cd hub
+git clone https://github.com/s42cloud/workspace.git
+cd workspace
 docker compose up -d --build
 ```
 
@@ -39,7 +39,7 @@ The first build downloads the app sources and builds every app, so it takes a wh
 ## Update
 
 ```bash
-cd hub
+cd workspace
 git pull
 docker compose up -d --build
 ```
@@ -52,21 +52,21 @@ Compose rebuilds the image and recreates the containers that changed. Your data 
 docker compose ps                     # container state
 docker compose logs -f s42            # workspace logs
 docker compose exec s42 s42 status    # processes inside the container
-docker compose exec s42 s42 logs hub  # hub logs
+docker compose exec s42 s42 logs workspace  # workspace logs
 docker compose restart s42            # restart the workspace
 ```
 
-To go back to IP mode (for example to change the domain), run `docker compose exec s42 s42 reset-domain`. The hub is then reachable on `http://<server-ip>` again and the apps are stopped until a domain is set.
+To go back to IP mode (for example to change the domain), run `docker compose exec s42 s42 reset-domain`. The workspace is then reachable on `http://<server-ip>` again and the apps are stopped until a domain is set.
 
 ## Development
 
 ```bash
-# hub only: http://localhost:3000, hot reload http://localhost:5173
+# workspace only: http://localhost:3000, hot reload http://localhost:5173
 ./develop.sh
 npm run dev:frontend   # second terminal
 
 # full stack: https://hub.s42.localhost
-# once: ./develop.sh (hub deps/build), npm install in each ../<app> checkout
+# once: ./develop.sh (workspace deps/build), npm install in each ../<app> checkout
 S42_DEV_VITE_PORTS=chat:5174 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 # open http://localhost, set domain s42.localhost in the wizard
 docker compose cp s42:/run/s42/local-ca.crt .   # import it in the browser
@@ -82,7 +82,7 @@ VITE_API_PROXY=http://127.0.0.1:4001 VITE_HMR_CLIENT_PORT=443 npm run dev -- --p
 # chat/collab run Vite in the app dir; cubby/contacts/calendar/assistant/mail in frontend/
 
 # backend changes
-docker compose exec s42 s42 restart hub
+docker compose exec s42 s42 restart workspace
 docker compose exec s42 s42 restart chat
 ```
 

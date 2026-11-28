@@ -5,7 +5,7 @@ import DnsRecords from './DnsRecords.vue';
 import { get, post } from '../api.js';
 
 // Asks for the domain, shows the DNS record to create, checks it and applies the domain. Then it waits until the
-// certificate of hub.<domain> is issued and opens the hub there, signed in with the one-time token.
+// certificate of hub.<domain> is issued and opens the workspace there, signed in with the one-time token.
 
 const props = defineProps({
   currentDomain: { type: String, default: '' }
@@ -56,7 +56,7 @@ async function onApply() {
     return;
   }
 
-  waitingFor.value = result.body.hubOrigin;
+  waitingFor.value = result.body.workspaceOrigin;
   waitForCertificate(result.body.loginUrl);
 }
 
@@ -72,7 +72,7 @@ onUnmounted(() => clearTimeout(timer));
 
     <form v-else @submit.prevent="onCheck">
       <p>
-        Every app runs on its own subdomain, the hub on <b>hub.{{ normalized || 'example.com' }}</b>.
+        Every app runs on its own subdomain, the workspace on <b>hub.{{ normalized || 'example.com' }}</b>.
         Create a wildcard DNS record at your DNS provider:
       </p>
       <table class="dns-record">
