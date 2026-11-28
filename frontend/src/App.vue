@@ -111,13 +111,10 @@ function openProfileMenu(event) {
 }
 
 const profileMenu = [{
-  label: 'Apps',
-  action: () => router.push('/')
-}, {
   label: 'Profile',
   action: () => router.push('/profile')
 }, {
-  label: 'Settings',
+  label: 'Admin settings',
   visible: () => profile.value.isAtLeastAdmin,
   action: () => router.push('/settings')
 }, {
