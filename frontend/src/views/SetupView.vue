@@ -69,7 +69,7 @@ async function onCreateAdmin() {
           <small class="helper-text">At least 8 characters</small>
         </FormGroup>
         <p v-if="errorMessage" class="error-label">{{ errorMessage }}</p>
-        <Button :loading="busy" :disabled="busy || !email || !username || password.length < 8" @click="onCreateAdmin">Create admin account</Button>
+        <Button class="create-admin-button" :loading="busy" :disabled="busy || !email || !username || password.length < 8" @click="onCreateAdmin">Create admin account</Button>
       </fieldset>
     </form>
 
@@ -94,5 +94,9 @@ async function onCreateAdmin() {
 .setup-steps .active {
   color: inherit;
   font-weight: var(--pankow-font-weight-bold);
+}
+
+.create-admin-button {
+  margin-top: 10px;
 }
 </style>
