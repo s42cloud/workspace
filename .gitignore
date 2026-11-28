@@ -3,6 +3,7 @@ node_modules
 dist
 .env.sh
 .cursor
+compose.local.yaml
 frontend/node_modules
 frontend/dist
 apps-local/*.tar.gz

@@ -67,6 +67,7 @@ npm run dev:frontend   # second terminal
 
 # full stack: https://hub.s42.localhost
 # once: ./develop.sh (workspace deps/build), npm install in each ../<app> checkout
+# network pool taken: add -f compose.local.yaml (networks.default external: cloudron)
 S42_DEV_VITE_PORTS=chat:5174 docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 # open http://localhost, set domain s42.localhost in the wizard
 docker compose cp s42:/run/s42/local-ca.crt .   # import it in the browser

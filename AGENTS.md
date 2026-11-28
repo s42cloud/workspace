@@ -119,7 +119,20 @@ starts once the domain is set. It reads the certificate only at start: after a r
 The webmail app gets `CLOUDRON_EMAIL_*` and logs in with the user's access token exchanged for the mail server.
 
 If another docker network already uses 172.18.0.0/16, attach the stack to it with an override file that sets
-`networks.default` to that network as `external`.
+`networks.default` to that network as `external`, then add the file with `-f`:
+
+```yaml
+# compose.local.yaml
+networks:
+  default:
+    external: true
+    name: cloudron
+    ipam: !reset null
+```
+
+```bash
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
+```
 
 The apps are built from GitLab archives of `<APP>_REF` (branch or tag, default `main`), see the Dockerfile.
 `scripts/pack-local.sh` packs the sibling checkouts into `apps-local/` to build those instead.
